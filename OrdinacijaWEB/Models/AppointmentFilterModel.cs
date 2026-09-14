@@ -1,0 +1,12 @@
+﻿namespace OrdinacijaWEB.Models
+{
+    public class AppointmentFilterModel
+    {
+        public int? DoctorId { get; set; }
+        public string? Specialty { get; set; }
+        public string? Status { get; set; }
+        public DateTime? FromDate { get; set; }
+        public DateTime? ToDate { get; set; }
+        public string? SearchTerm { get; set; } //po ime prezime i embg
+    }
+}

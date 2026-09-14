@@ -1,0 +1,51 @@
+﻿@model OrdinacijaWEB.Models.AppointmentCreateViewModel
+
+@{
+    ViewData["Title"] = "New Appointment";
+}
+
+<div class="container py-4" style="max-width: 600px;">
+    <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-body p-4">
+            <h3 class="fw-bold text-primary mb-4">
+                <i class="bi bi-calendar-plus me-2"></i>New Appointment
+            </h3>
+
+            <form asp-action="Create" method="post">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Patient Name</label>
+                    <input asp-for="PatientName" class="form-control" placeholder="Enter patient full name" required />
+                    <span asp-validation-for="PatientName" class="text-danger"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Doctor</label>
+                    <select asp-for="DoctorId" class="form-select" asp-items="ViewBag.Doctors" required>
+                        <option value="">Select Doctor</option>
+                    </select>
+                    <span asp-validation-for="DoctorId" class="text-danger"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Date & Time</label>
+                    <input asp-for="AppointmentDate" type="datetime-local" class="form-control" required />
+                    <span asp-validation-for="AppointmentDate" class="text-danger"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Status</label>
+                    <select asp-for="Status" class="form-select">
+                        <option value="Scheduled">Scheduled</option>
+                        <option value="In Progress">In Progress</option>
+                        <option value="Completed">Completed</option>
+                    </select>
+                </div>
+
+                <div class="d-flex justify-content-between mt-4">
+                    <a asp-action="Index" class="btn btn-outline-secondary rounded-pill px-4">Cancel</a>
+                    <button type="submit" class="btn btn-success rounded-pill px-4">Save Appointment</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
