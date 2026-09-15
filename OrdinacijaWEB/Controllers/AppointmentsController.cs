@@ -1,7 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using OrdinacijaWEB.Models;
-using OrdinacijaWeb.Repositories;
+using OrdinacijaWEB.Repositories;
 
 namespace OrdinacijaWEB.Controllers
 {

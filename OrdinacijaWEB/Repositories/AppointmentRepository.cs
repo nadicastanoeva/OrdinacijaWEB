@@ -1,9 +1,9 @@
-﻿using System.Net.Http.Json;
-using System.Text.Json;
-using Microsoft.Extensions.Configuration;
+﻿using Microsoft.Extensions.Configuration;
 using OrdinacijaWEB.Models;
+using System.Net.Http.Json;
+using System.Text.Json;
 
-namespace OrdinacijaWeb.Repositories
+namespace OrdinacijaWEB.Repositories
 {
     public class AppointmentRepository : IAppointmentRepository
     {
@@ -26,11 +26,9 @@ namespace OrdinacijaWeb.Repositories
         {
             try
             {
-                // 1. Ги земаме сите термини од API-то
                 var appointments = await _httpClient.GetFromJsonAsync<IEnumerable<AppointmentViewModel>>("api/appointments", _jsonOptions)
                                    ?? new List<AppointmentViewModel>();
 
-                // 2. Ги земаме докторите и пациентите за пополнување на имињата
                 var doctors = await GetDoctorsAsync();
                 var doctorDict = doctors.ToDictionary(d => d.Id, d => d);
 
@@ -39,7 +37,6 @@ namespace OrdinacijaWeb.Repositories
 
                 foreach (var app in appointments)
                 {
-                    // Пополнување име на доктор и специјалност
                     if (doctorDict.TryGetValue(app.DoctorId, out var doc))
                     {
                         if (string.IsNullOrWhiteSpace(app.DoctorName))
@@ -55,7 +52,6 @@ namespace OrdinacijaWeb.Repositories
                         }
                     }
 
-                    // Пополнување име на пациент
                     if (patientDict.TryGetValue(app.PatientId, out var pat))
                     {
                         if (string.IsNullOrWhiteSpace(app.PatientName))
@@ -73,7 +69,6 @@ namespace OrdinacijaWeb.Repositories
 
                 var query = appointments.AsQueryable();
 
-                // 3. Филтрирање
                 if (filter.DoctorId.HasValue && filter.DoctorId.Value > 0)
                 {
                     query = query.Where(a => a.DoctorId == filter.DoctorId.Value);
@@ -184,6 +179,19 @@ namespace OrdinacijaWeb.Repositories
             }
 
             return specialties;
+        }
+
+        public async Task<bool> CreatePatientAsync(Patient patient)
+        {
+            try
+            {
+                var response = await _httpClient.PostAsJsonAsync("api/patients", patient);
+                return response.IsSuccessStatusCode;
+            }
+            catch
+            {
+                return false;
+            }
         }
     }
 }

@@ -1,6 +1,6 @@
 ﻿using OrdinacijaWEB.Models;
 
-namespace OrdinacijaWeb.Repositories
+namespace OrdinacijaWEB.Repositories
 {
     public interface IAppointmentRepository
     {
@@ -10,5 +10,6 @@ namespace OrdinacijaWeb.Repositories
         Task<IEnumerable<Doctor>> GetDoctorsAsync();
         Task<IEnumerable<Patient>> GetPatientsAsync();
         Task<IEnumerable<string>> GetSpecialtiesAsync();
+        Task<bool> CreatePatientAsync(Patient patient);
     }
 }

@@ -4,8 +4,8 @@ namespace OrdinacijaWEB.Models
 {
     public class AppointmentCreateViewModel
     {
-        [Required(ErrorMessage = "Patient name is required.")]
-        public string PatientName { get; set; } = string.Empty;
+        [Required(ErrorMessage = "Patient selection is required.")]
+        public int PatientId { get; set; }
 
         [Required(ErrorMessage = "Doctor selection is required.")]
         public int DoctorId { get; set; }

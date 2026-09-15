@@ -1,16 +1,32 @@
-using OrdinacijaWeb.Repositories;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using OrdinacijaWEB.Repositories;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
+// Add services to the container
 builder.Services.AddControllersWithViews();
 
-// Register HttpClient and Repository
+// 1. Register HttpClient for OrdinacijaAPI (used in AccountController)
+builder.Services.AddHttpClient("OrdinacijaAPI", client =>
+{
+    client.BaseAddress = new Uri("http://localhost:5110/"); 
+});
+
+// 2. Register typed HttpClient for Repositories
 builder.Services.AddHttpClient<IAppointmentRepository, AppointmentRepository>();
+
+// 3. Register Cookie Authentication
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.LoginPath = "/Account/Login";
+        options.AccessDeniedPath = "/Account/AccessDenied";
+        options.ExpireTimeSpan = TimeSpan.FromHours(8);
+    });
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+// Configure the HTTP request pipeline
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
@@ -22,6 +38,8 @@ app.UseStaticFiles();
 
 app.UseRouting();
 
+// Order is crucial: Authentication MUST be before Authorization
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllerRoute(
