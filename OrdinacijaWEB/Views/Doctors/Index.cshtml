@@ -1,0 +1,89 @@
+﻿@model IEnumerable<OrdinacijaWEB.Models.Doctor>
+
+@{
+    ViewData["Title"] = "Doctor Management";
+}
+
+<div class="container-fluid py-3">
+    <!-- Header with Title and Add Button -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="h3 fw-bold text-primary mb-1">
+                <i class="bi bi-person-badge-fill me-2"></i>Doctors List
+            </h2>
+            <p class="text-muted small mb-0">Overview, search, and doctor management</p>
+        </div>
+        <a asp-action="Create" class="btn btn-primary shadow-sm fw-semibold">
+            <i class="bi bi-person-plus-fill me-1"></i> New Doctor
+        </a>
+    </div>
+
+    <!-- Data Table in a Modern Card -->
+    <div class="card border-0 shadow-sm rounded-3">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="bg-light border-bottom">
+                        <tr>
+                            <th class="ps-4 py-3">Full Name</th>
+                            <th class="py-3">Specialty</th>
+                            <th class="py-3">Username</th>
+                            <th class="py-3">Phone</th>
+                            <th class="py-3 text-end pe-4">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model != null && Model.Any())
+                        {
+                            @foreach (var doctor in Model)
+                            {
+                                <tr>
+                                    <td class="ps-4 fw-semibold text-dark">
+                                        <div class="d-flex align-items-center">
+                                            <div class="avatar-circle me-3 bg-primary bg-opacity-10 text-primary fw-bold rounded-circle d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
+                                                @(doctor.FirstName?.Substring(0, 1))@(doctor.LastName?.Substring(0, 1))
+                                            </div>
+                                            <div>
+                                                Dr. @doctor.FirstName @doctor.LastName
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-info text-dark bg-opacity-10 border border-info px-2 py-1">
+                                            @doctor.Specialty
+                                        </span>
+                                    </td>
+                                    <td class="text-muted small">
+                                        <code>dr.@(doctor.FirstName?.ToLower()).@(doctor.LastName?.ToLower())</code>
+                                    </td>
+                                    <td>@doctor.Phone</td>
+                                    <td class="text-end pe-4">
+                                        <div class="btn-group btn-group-sm">
+                                            <a asp-action="Details" asp-route-id="@doctor.Id" class="btn btn-outline-info" title="Details">
+                                                <i class="bi bi-eye"></i>
+                                            </a>
+                                            <a asp-action="Edit" asp-route-id="@doctor.Id" class="btn btn-outline-warning" title="Edit">
+                                                <i class="bi bi-pencil"></i>
+                                            </a>
+                                            <a asp-action="Delete" asp-route-id="@doctor.Id" class="btn btn-outline-danger" title="Delete">
+                                                <i class="bi bi-trash"></i>
+                                            </a>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="5" class="text-center py-4 text-muted">
+                                    <i class="bi bi-info-circle me-1"></i> No doctors found in the system.
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

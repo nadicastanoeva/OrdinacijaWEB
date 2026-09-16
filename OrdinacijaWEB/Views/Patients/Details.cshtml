@@ -1,0 +1,31 @@
+﻿@model OrdinacijaWEB.Models.Patient
+
+@{
+    ViewData["Title"] = "Patient Details";
+}
+
+<h2>Patient Details</h2>
+<hr />
+
+<div class="card col-md-6">
+    <div class="card-body">
+        <h5 class="card-title fw-bold">@Model.FullName</h5>
+        <dl class="row mt-3">
+            <dt class="col-sm-4">EMBG:</dt>
+            <dd class="col-sm-8">@Model.EMBG</dd>
+
+            <dt class="col-sm-4">Phone:</dt>
+            <dd class="col-sm-8">@(Model.Phone ?? "N/A")</dd>
+
+            <dt class="col-sm-4">Email:</dt>
+            <dd class="col-sm-8">@(Model.Email ?? "N/A")</dd>
+        </dl>
+    </div>
+    <div class="card-footer">
+        @if (User.IsInRole("Administrator"))
+        {
+            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-warning">Edit</a>
+        }
+        <a asp-action="Index" class="btn btn-secondary">Back to List</a>
+    </div>
+</div>
