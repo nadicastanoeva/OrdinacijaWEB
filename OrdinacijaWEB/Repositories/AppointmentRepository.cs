@@ -193,5 +193,52 @@ namespace OrdinacijaWEB.Repositories
                 return false;
             }
         }
+
+        public async Task<AppointmentViewModel?> GetByIdAsync(int id)
+        {
+            try
+            {
+                var app = await _httpClient.GetFromJsonAsync<AppointmentViewModel>($"api/appointments/{id}", _jsonOptions);
+                if (app == null) return null;
+
+                var doctors = await GetDoctorsAsync();
+                var doc = doctors.FirstOrDefault(d => d.Id == app.DoctorId);
+                if (doc != null)
+                {
+                    app.DoctorName = !string.IsNullOrEmpty(doc.FirstName)
+                        ? $"{doc.FirstName} {doc.LastName}"
+                        : doc.FullName ?? $"Doctor #{doc.Id}";
+                    app.Specialty = doc.Specialty ?? "General";
+                }
+
+                var patients = await GetPatientsAsync();
+                var pat = patients.FirstOrDefault(p => p.Id == app.PatientId);
+                if (pat != null)
+                {
+                    app.PatientName = !string.IsNullOrEmpty(pat.FirstName)
+                        ? $"{pat.FirstName} {pat.LastName}"
+                        : pat.FullName ?? $"Patient #{pat.Id}";
+                }
+
+                return app;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        public async Task<bool> UpdateAsync(AppointmentViewModel model)
+        {
+            try
+            {
+                var response = await _httpClient.PutAsJsonAsync($"api/appointments/{model.Id}", model);
+                return response.IsSuccessStatusCode;
+            }
+            catch
+            {
+                return false;
+            }
+        }
     }
 }
