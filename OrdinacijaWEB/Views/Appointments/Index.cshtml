@@ -1,27 +1,43 @@
-﻿@{
-    ViewData["Title"] = "Appointments";
+﻿@model IEnumerable<OrdinacijaWEB.Models.AppointmentViewModel>
+
+@{
+    ViewData["Title"] = "Appointments Management";
 }
 
-<div class="container mt-4">
+<div class="container-fluid py-3">
+    <!-- Header -->
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2>Appointment Management</h2>
-        <a asp-action="Create" class="btn btn-success">+ New Appointment</a>
+        <div>
+            <h2 class="h3 fw-bold text-primary mb-1">
+                <i class="bi bi-calendar-check-fill me-2"></i>Appointments
+            </h2>
+            <p class="text-muted small mb-0">Filter, search, and manage patient appointments in real-time</p>
+        </div>
+        <a asp-action="Create" class="btn btn-success shadow-sm fw-semibold">
+            <i class="bi bi-plus-circle-fill me-1"></i> New Appointment
+        </a>
     </div>
 
-    <!-- Filter Form -->
-    <div class="card mb-4 shadow-sm">
-        <div class="card-body">
+    <!-- Filter Form Card -->
+    <div class="card border-0 shadow-sm rounded-3 mb-4">
+        <div class="card-body p-4 bg-light rounded-3">
             <form id="filterForm" class="row g-3">
+                <!-- Doctor Filter -->
                 <div class="col-md-3">
-                    <label class="form-label font-weight-bold">Doctor</label>
-                    <select name="DoctorId" class="form-select" asp-items="ViewBag.Doctors">
+                    <label class="form-label fw-bold small text-secondary">
+                        <i class="bi bi-person-badge me-1"></i>Doctor
+                    </label>
+                    <select name="DoctorId" class="form-select border-0 shadow-sm" asp-items="ViewBag.Doctors">
                         <option value="">All Doctors</option>
                     </select>
                 </div>
 
+                <!-- Specialty Filter -->
                 <div class="col-md-3">
-                    <label class="form-label font-weight-bold">Specialty</label>
-                    <select name="Specialty" class="form-select">
+                    <label class="form-label fw-bold small text-secondary">
+                        <i class="bi bi-hospital me-1"></i>Specialty
+                    </label>
+                    <select name="Specialty" class="form-select border-0 shadow-sm">
                         <option value="">All Specialties</option>
                         @if (ViewBag.Specialties != null)
                         {
@@ -33,9 +49,12 @@
                     </select>
                 </div>
 
+                <!-- Status Filter -->
                 <div class="col-md-3">
-                    <label class="form-label font-weight-bold">Status</label>
-                    <select name="Status" class="form-select">
+                    <label class="form-label fw-bold small text-secondary">
+                        <i class="bi bi-tag me-1"></i>Status
+                    </label>
+                    <select name="Status" class="form-select border-0 shadow-sm">
                         <option value="">All Statuses</option>
                         @if (ViewBag.Statuses != null)
                         {
@@ -47,35 +66,50 @@
                     </select>
                 </div>
 
+                <!-- Search Input -->
                 <div class="col-md-3">
-                    <label class="form-label font-weight-bold">Search</label>
-                    <input type="text" name="SearchTerm" class="form-control" placeholder="Search..." />
+                    <label class="form-label fw-bold small text-secondary">
+                        <i class="bi bi-search me-1"></i>Search
+                    </label>
+                    <input type="text" name="SearchTerm" class="form-control border-0 shadow-sm" placeholder="Search patient/EMBG..." />
                 </div>
 
+                <!-- Date Range From -->
                 <div class="col-md-3">
-                    <label class="form-label font-weight-bold">From Date</label>
-                    <input type="date" name="FromDate" class="form-control" />
+                    <label class="form-label fw-bold small text-secondary">
+                        <i class="bi bi-calendar-event me-1"></i>From Date
+                    </label>
+                    <input type="date" name="FromDate" class="form-control border-0 shadow-sm" />
                 </div>
 
+                <!-- Date Range To -->
                 <div class="col-md-3">
-                    <label class="form-label font-weight-bold">To Date</label>
-                    <input type="date" name="ToDate" class="form-control" />
+                    <label class="form-label fw-bold small text-secondary">
+                        <i class="bi bi-calendar-event-fill me-1"></i>To Date
+                    </label>
+                    <input type="date" name="ToDate" class="form-control border-0 shadow-sm" />
                 </div>
 
+                <!-- Action Buttons -->
                 <div class="col-md-6 d-flex align-items-end gap-2">
-                    <button type="submit" class="btn btn-primary px-4">Search</button>
-                    <button type="button" id="resetBtn" class="btn btn-outline-secondary px-4">Reset</button>
+                    <button type="submit" class="btn btn-primary px-4 fw-semibold shadow-sm">
+                        <i class="bi bi-funnel-fill me-1"></i> Apply Filters
+                    </button>
+                    <button type="button" id="resetBtn" class="btn btn-outline-secondary px-4 fw-semibold shadow-sm">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i> Reset
+                    </button>
                 </div>
             </form>
         </div>
     </div>
 
-    
+    <!-- AJAX Dynamic Table Container -->
     <div id="tableContainer">
-        <div class="text-center py-4">
+        <div class="text-center py-5">
             <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Loading...</span>
+                <span class="visually-hidden">Loading appointments...</span>
             </div>
+            <p class="text-muted small mt-2">Fetching appointments...</p>
         </div>
     </div>
 </div>
@@ -87,7 +121,7 @@
             $.get('@Url.Action("GetAppointmentsTable", "Appointments")', formData, function(data) {
                 $('#tableContainer').html(data);
             }).fail(function() {
-                $('#tableContainer').html('<div class="alert alert-danger">Error loading appointments. Please check API connection.</div>');
+                $('#tableContainer').html('<div class="alert alert-danger shadow-sm"><i class="bi bi-exclamation-triangle me-2"></i>Error loading appointments. Please check API connection.</div>');
             });
         }
 
