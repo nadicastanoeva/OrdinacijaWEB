@@ -23,8 +23,20 @@ namespace OrdinacijaWEB.Controllers
 
         public async Task<IActionResult> Details(int id)
         {
+            // 1. Податоци за пациентот
             var patient = await _httpClient.GetFromJsonAsync<Patient>($"api/patients/{id}");
             if (patient == null) return NotFound();
+
+            // 2. Историја на медицински прегледи
+            var recordsResponse = await _httpClient.GetAsync($"api/MedicalRecord/patient/{id}");
+            if (recordsResponse.IsSuccessStatusCode)
+            {
+                ViewBag.MedicalRecords = await recordsResponse.Content.ReadFromJsonAsync<List<MedicalRecordViewModel>>();
+            }
+            else
+            {
+                ViewBag.MedicalRecords = new List<MedicalRecordViewModel>();
+            }
 
             return View(patient);
         }
