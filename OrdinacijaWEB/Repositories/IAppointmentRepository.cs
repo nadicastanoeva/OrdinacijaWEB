@@ -13,6 +13,6 @@ namespace OrdinacijaWEB.Repositories
         Task<IEnumerable<Patient>> GetPatientsAsync();
         Task<IEnumerable<string>> GetSpecialtiesAsync();
         Task<bool> CreatePatientAsync(Patient patient);
-        Task<List<string>> GetOccupiedSlotsAsync(int doctorId, DateTime date);
+        Task<List<string>> GetOccupiedSlotsAsync(int doctorId, DateTime date, int? ignoreAppointmentId = null);
     }
 }

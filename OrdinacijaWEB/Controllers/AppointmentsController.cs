@@ -16,26 +16,41 @@ namespace OrdinacijaWEB.Controllers
 
         public async Task<IActionResult> Index()
         {
-            var doctors = await _repository.GetDoctorsAsync();
-            var specialties = await _repository.GetSpecialtiesAsync();
-
-            ViewBag.Doctors = doctors?.Select(d => new SelectListItem
+            try
             {
-                Value = d.Id.ToString(),
-                Text = !string.IsNullOrEmpty(d.FirstName) ? $"{d.FirstName} {d.LastName}" : d.FullName ?? $"Doctor #{d.Id}"
-            }).ToList() ?? new List<SelectListItem>();
+                var doctors = await _repository.GetDoctorsAsync();
+                var specialties = await _repository.GetSpecialtiesAsync();
 
-            ViewBag.Specialties = specialties?.ToList() ?? new List<string>();
-            ViewBag.Statuses = new List<string> { "Scheduled", "In Progress", "Completed", "Cancelled" };
+                ViewBag.Doctors = doctors?.Select(d => new SelectListItem
+                {
+                    Value = d.Id.ToString(),
+                    Text = !string.IsNullOrEmpty(d.FirstName) ? $"{d.FirstName} {d.LastName}" : d.FullName ?? $"Doctor #{d.Id}"
+                }).ToList() ?? new List<SelectListItem>();
 
+                ViewBag.Specialties = specialties?.ToList() ?? new List<string>();
+            }
+            catch
+            {
+                ViewBag.Doctors = new List<SelectListItem>();
+                ViewBag.Specialties = new List<string>();
+            }
+
+            ViewBag.Statuses = new List<string> { "Scheduled", "In Progress", "Completed", "Canceled" };
             return View();
         }
 
         [HttpGet]
         public async Task<IActionResult> GetAppointmentsTable(AppointmentFilterModel filter)
         {
-            var appointments = await _repository.GetFilteredAppointmentsAsync(filter);
-            return PartialView("_AppointmentsTablePartial", appointments ?? new List<AppointmentViewModel>());
+            try
+            {
+                var appointments = await _repository.GetFilteredAppointmentsAsync(filter);
+                return PartialView("_AppointmentsTablePartial", appointments ?? new List<AppointmentViewModel>());
+            }
+            catch
+            {
+                return StatusCode(500, "Error connecting to API");
+            }
         }
 
         [HttpGet]
@@ -51,11 +66,10 @@ namespace OrdinacijaWEB.Controllers
         {
             if (!ModelState.IsValid)
             {
-                await PopulateDropdownsAsync(model.PatientId);
+                await PopulateDropdownsAsync(0, model.DoctorId);
                 return View(model);
             }
 
-            // ВАЖНО: Датумот останува само датум без додавање на времето
             model.AppointmentDate = model.AppointmentDate.Date;
 
             bool success = await _repository.CreateAsync(model);
@@ -65,7 +79,57 @@ namespace OrdinacijaWEB.Controllers
             }
 
             ModelState.AddModelError("", "Unable to schedule appointment. The doctor or patient may already have an appointment at this time, or an API error occurred.");
-            await PopulateDropdownsAsync(model.PatientId);
+            await PopulateDropdownsAsync(model.PatientId, model.DoctorId);
+
+            return View(model);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Edit(int id)
+        {
+            if (id <= 0)
+            {
+                return RedirectToAction(nameof(Index));
+            }
+
+            var appointment = await _repository.GetByIdAsync(id);
+            if (appointment == null)
+            {
+                return NotFound();
+            }
+
+            appointment.Id = id;
+            await PopulateDropdownsAsync(appointment.PatientId, appointment.DoctorId);
+            return View(appointment);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Edit(int id, AppointmentViewModel model)
+        {
+            if (id <= 0)
+            {
+                return RedirectToAction(nameof(Index));
+            }
+
+            model.Id = id;
+
+            if (!ModelState.IsValid)
+            {
+                await PopulateDropdownsAsync(model.PatientId, model.DoctorId);
+                return View(model);
+            }
+
+            model.AppointmentDate = model.AppointmentDate.Date;
+
+            bool success = await _repository.UpdateAsync(model);
+            if (success)
+            {
+                return RedirectToAction(nameof(Index));
+            }
+
+            ModelState.AddModelError("", "Unable to update appointment. An API error occurred or time slot is taken.");
+            await PopulateDropdownsAsync(model.PatientId, model.DoctorId);
 
             return View(model);
         }
@@ -85,6 +149,11 @@ namespace OrdinacijaWEB.Controllers
         public async Task<IActionResult> SearchPatients(string term)
         {
             var patients = await _repository.GetPatientsAsync();
+            if (patients == null)
+            {
+                return Json(new List<object>());
+            }
+
             if (!string.IsNullOrWhiteSpace(term))
             {
                 patients = patients.Where(p =>
@@ -127,18 +196,18 @@ namespace OrdinacijaWEB.Controllers
             return Json(allSlots);
         }
 
-        private async Task PopulateDropdownsAsync(int selectedPatientId = 0)
+        private async Task PopulateDropdownsAsync(int selectedPatientId = 0, int selectedDoctorId = 0)
         {
             var doctors = await _repository.GetDoctorsAsync();
             ViewBag.Doctors = doctors?.Select(d => new SelectListItem
             {
                 Value = d.Id.ToString(),
-                Text = !string.IsNullOrEmpty(d.FirstName) ? $"{d.FirstName} {d.LastName}" : d.FullName ?? $"Doctor #{d.Id}"
+                Text = !string.IsNullOrEmpty(d.FirstName) ? $"{d.FirstName} {d.LastName}" : d.FullName ?? $"Doctor #{d.Id}",
+                Selected = (d.Id == selectedDoctorId)
             }).ToList() ?? new List<SelectListItem>();
 
             var patients = await _repository.GetPatientsAsync();
 
-            // Чување на името за Select2 доколку има избрано пациент при грешка
             if (selectedPatientId > 0 && patients != null)
             {
                 var patient = patients.FirstOrDefault(p => p.Id == selectedPatientId);
@@ -148,7 +217,7 @@ namespace OrdinacijaWEB.Controllers
                 }
             }
 
-            ViewBag.Statuses = new List<string> { "Scheduled", "In Progress", "Completed", "Cancelled" };
+            ViewBag.Statuses = new List<string> { "Scheduled", "In Progress", "Completed", "Canceled" };
         }
     }
 }

@@ -1,5 +1,6 @@
 ﻿using Microsoft.Extensions.Configuration;
 using OrdinacijaWEB.Models;
+using System.Diagnostics;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -233,19 +234,31 @@ namespace OrdinacijaWEB.Repositories
             try
             {
                 var response = await _httpClient.PutAsJsonAsync($"api/appointments/{model.Id}", model);
+                if (!response.IsSuccessStatusCode)
+                {
+                    var errorContent = await response.Content.ReadAsStringAsync();
+                    Debug.WriteLine($"API PUT Error ({response.StatusCode}): {errorContent}");
+                }
                 return response.IsSuccessStatusCode;
             }
-            catch
+            catch (Exception ex)
             {
+                Debug.WriteLine($"Exception in UpdateAsync: {ex.Message}");
                 return false;
             }
         }
 
-        public async Task<List<string>> GetOccupiedSlotsAsync(int doctorId, DateTime date)
+        public async Task<List<string>> GetOccupiedSlotsAsync(int doctorId, DateTime date, int? ignoreAppointmentId = null)
         {
             try
             {
-                var response = await _httpClient.GetAsync($"api/appointments/occupied-slots?doctorId={doctorId}&date={date:yyyy-MM-dd}");
+                var url = $"api/appointments/occupied-slots?doctorId={doctorId}&date={date:yyyy-MM-dd}";
+                if (ignoreAppointmentId.HasValue)
+                {
+                    url += $"&ignoreAppointmentId={ignoreAppointmentId.Value}";
+                }
+
+                var response = await _httpClient.GetAsync(url);
                 if (response.IsSuccessStatusCode)
                 {
                     return await response.Content.ReadFromJsonAsync<List<string>>(_jsonOptions) ?? new List<string>();

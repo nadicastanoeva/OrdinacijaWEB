@@ -1,0 +1,185 @@
+﻿@model OrdinacijaWEB.Models.AppointmentViewModel
+
+@{
+    ViewData["Title"] = "Edit / Reschedule Appointment";
+}
+
+<div class="container mt-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card shadow border-0 rounded-3">
+                <div class="card-header bg-warning text-dark py-3 d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0 fw-bold">
+                        <i class="bi bi-pencil-square me-2"></i>Edit / Reschedule Appointment #@Model.Id
+                    </h5>
+                    <a asp-action="Index" class="btn btn-sm btn-outline-dark">
+                        <i class="bi bi-arrow-left me-1"></i>Back to List
+                    </a>
+                </div>
+                <div class="card-body p-4">
+                    <form asp-action="Edit" asp-route-id="@Model.Id" method="post" id="editAppointmentForm">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" asp-for="Id" value="@Model.Id" />
+
+                        <div asp-validation-summary="ModelOnly" class="alert alert-danger mb-3" role="alert"></div>
+
+                        <div class="mb-3">
+                            <label asp-for="PatientId" class="form-label fw-bold">
+                                <i class="bi bi-person me-1 text-primary"></i>Patient
+                            </label>
+                            <select asp-for="PatientId" class="form-select" id="patientSelect" required>
+                                @if (Model.PatientId > 0)
+                                {
+                                    <option value="@Model.PatientId" selected="selected">
+                                        @(ViewBag.SelectedPatientName ?? Model.PatientName ?? $"Patient #{Model.PatientId}")
+                                    </option>
+                                }
+                                else
+                                {
+                                    <option value="">-- Search and Select Patient --</option>
+                                }
+                            </select>
+                            <span asp-validation-for="PatientId" class="text-danger small"></span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="DoctorId" class="form-label fw-bold">
+                                <i class="bi bi-person-badge me-1 text-primary"></i>Doctor
+                            </label>
+                            <select asp-for="DoctorId" asp-items="ViewBag.Doctors" class="form-select" id="doctorSelect" required>
+                                <option value="">-- Select Doctor --</option>
+                            </select>
+                            <span asp-validation-for="DoctorId" class="text-danger small"></span>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label asp-for="AppointmentDate" class="form-label fw-bold">
+                                    <i class="bi bi-calendar3 me-1 text-primary"></i>Date
+                                </label>
+                                <input asp-for="AppointmentDate" type="date" class="form-control" id="appointmentDate" 
+                                       value="@Model.AppointmentDate.ToString("yyyy-MM-dd")" required />
+                                <span asp-validation-for="AppointmentDate" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label asp-for="AppointmentTime" class="form-label fw-bold">
+                                    <i class="bi bi-clock me-1 text-primary"></i>Time
+                                </label>
+                                <input asp-for="AppointmentTime" type="time" class="form-control" id="appointmentTime" value="@Model.AppointmentTime" required />
+                                <span asp-validation-for="AppointmentTime" class="text-danger small"></span>
+                            </div>
+                        </div>
+
+                        <div class="mb-3" id="slotsContainer" style="display: none;">
+                            <label class="form-label fw-semibold text-muted small">Available Time Slots for Selected Date:</label>
+                            <div id="slotsList" class="d-flex flex-wrap gap-2"></div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label asp-for="Status" class="form-label fw-bold">
+                                <i class="bi bi-flag me-1 text-primary"></i>Status
+                            </label>
+                            <select asp-for="Status" class="form-select" id="statusSelect" required>
+                                <option value="Scheduled">Scheduled</option>
+                                <option value="In Progress">In Progress</option>
+                                <option value="Completed">Completed</option>
+                                <option value="Canceled">Canceled</option>
+                            </select>
+                            <span asp-validation-for="Status" class="text-danger small"></span>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center pt-3 border-top">
+                            <a asp-action="Index" class="btn btn-outline-secondary px-4">
+                                <i class="bi bi-x-circle me-1"></i>Cancel
+                            </a>
+                            <button type="submit" class="btn btn-warning px-4 fw-bold">
+                                <i class="bi bi-check-circle me-1"></i>Save Changes
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+
+    <script>
+        $(document).ready(function () {
+            $('#patientSelect').select2({
+                theme: 'bootstrap-5',
+                placeholder: 'Search patient by name or EMBG...',
+                allowClear: true,
+                ajax: {
+                    url: '@Url.Action("SearchPatients", "Appointments")',
+                    dataType: 'json',
+                    delay: 250,
+                    data: function (params) {
+                        return { term: params.term };
+                    },
+                    processResults: function (data) {
+                        return { results: data };
+                    },
+                    cache: true
+                }
+            });
+
+            function loadAvailableSlots() {
+                var doctorId = $('#doctorSelect').val();
+                var date = $('#appointmentDate').val();
+
+                if (doctorId && date) {
+                    $.ajax({
+                        url: '@Url.Action("GetAvailableSlots", "Appointments")',
+                        type: 'GET',
+                        data: { doctorId: doctorId, date: date },
+                        success: function (slots) {
+                            var $list = $('#slotsList');
+                            $list.empty();
+
+                            if (slots && slots.length > 0) {
+                                $('#slotsContainer').show();
+                                var currentTime = $('#appointmentTime').val();
+
+                                $.each(slots, function (i, slot) {
+                                    var timeStr = typeof slot === 'string' ? slot : (slot.time || slot.Value || '');
+                                    var isAvailable = typeof slot === 'string' ? !slots.includes(timeStr) : (slot.isAvailable !== false);
+                                    var isSelected = (timeStr === currentTime || timeStr.startsWith(currentTime));
+                                    
+                                    var btnClass = isAvailable 
+                                        ? (isSelected ? 'btn-primary' : 'btn-outline-primary') 
+                                        : (isSelected ? 'btn-primary' : 'btn-outline-secondary disabled');
+
+                                    var $btn = $('<button type="button" class="btn btn-sm ' + btnClass + ' me-1 mb-1">' + timeStr + '</button>');
+                                    
+                                    if (isAvailable || isSelected) {
+                                        $btn.click(function () {
+                                            $('#appointmentTime').val(timeStr);
+                                            $('#slotsList button').removeClass('btn-primary').addClass('btn-outline-primary');
+                                            $(this).removeClass('btn-outline-primary').addClass('btn-primary');
+                                        });
+                                    }
+                                    $list.append($btn);
+                                });
+                            } else {
+                                $('#slotsContainer').hide();
+                            }
+                        }
+                    });
+                } else {
+                    $('#slotsContainer').hide();
+                }
+            }
+
+            $('#doctorSelect, #appointmentDate').change(loadAvailableSlots);
+            loadAvailableSlots();
+        });
+    </script>
+}

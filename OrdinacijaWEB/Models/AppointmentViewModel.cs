@@ -17,7 +17,7 @@ namespace OrdinacijaWEB.Models
         public DateTime AppointmentDate { get; set; }
 
         [JsonPropertyName("appointmentTime")]
-        public string AppointmentTime { get; set; } = string.Empty;
+        public TimeSpan AppointmentTime { get; set; }
 
         [JsonPropertyName("patientName")]
         public string PatientName { get; set; } = string.Empty;
