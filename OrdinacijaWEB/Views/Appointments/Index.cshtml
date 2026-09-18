@@ -5,7 +5,6 @@
 }
 
 <div class="container-fluid py-3">
-    <!-- Header -->
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
             <h2 class="h3 fw-bold text-primary mb-1">
@@ -26,14 +25,13 @@
         </div>
     </div>
 
-    <!-- Statistics KPI Cards -->
     <div class="row g-3 mb-4">
         <div class="col-md-3">
             <div class="card border-0 shadow-sm rounded-3 bg-primary text-white p-3">
                 <div class="d-flex align-items-center justify-content-between">
                     <div>
                         <span class="text-white-50 small fw-semibold text-uppercase">Total Appointments</span>
-                        <h3 class="fw-bold mb-0 mt-1">@(Model?.Count() ?? 0)</h3>
+                        <h3 id="totalCount" class="fw-bold mb-0 mt-1">0</h3>
                     </div>
                     <div class="bg-white bg-opacity-25 rounded-circle p-3 d-flex align-items-center justify-content-center" style="width: 50px; height: 50px;">
                         <i class="bi bi-calendar-check fs-4"></i>
@@ -46,7 +44,7 @@
                 <div class="d-flex align-items-center justify-content-between">
                     <div>
                         <span class="text-dark-50 small fw-semibold text-uppercase">Scheduled</span>
-                        <h3 class="fw-bold mb-0 mt-1">@(Model?.Count(x => x.Status == "Scheduled") ?? 0)</h3>
+                        <h3 id="scheduledCount" class="fw-bold mb-0 mt-1">0</h3>
                     </div>
                     <div class="bg-dark bg-opacity-10 rounded-circle p-3 d-flex align-items-center justify-content-center" style="width: 50px; height: 50px;">
                         <i class="bi bi-hourglass-split fs-4"></i>
@@ -59,7 +57,7 @@
                 <div class="d-flex align-items-center justify-content-between">
                     <div>
                         <span class="text-white-50 small fw-semibold text-uppercase">Completed</span>
-                        <h3 class="fw-bold mb-0 mt-1">@(Model?.Count(x => x.Status == "Completed") ?? 0)</h3>
+                        <h3 id="completedCount" class="fw-bold mb-0 mt-1">0</h3>
                     </div>
                     <div class="bg-white bg-opacity-25 rounded-circle p-3 d-flex align-items-center justify-content-center" style="width: 50px; height: 50px;">
                         <i class="bi bi-check-circle fs-4"></i>
@@ -72,7 +70,7 @@
                 <div class="d-flex align-items-center justify-content-between">
                     <div>
                         <span class="text-white-50 small fw-semibold text-uppercase">Canceled</span>
-                        <h3 class="fw-bold mb-0 mt-1">@(Model?.Count(x => x.Status == "Canceled") ?? 0)</h3>
+                        <h3 id="canceledCount" class="fw-bold mb-0 mt-1">0</h3>
                     </div>
                     <div class="bg-white bg-opacity-25 rounded-circle p-3 d-flex align-items-center justify-content-center" style="width: 50px; height: 50px;">
                         <i class="bi bi-x-circle fs-4"></i>
@@ -82,11 +80,9 @@
         </div>
     </div>
 
-    <!-- Filter Form Card -->
     <div class="card border-0 shadow-sm rounded-3 mb-4">
         <div class="card-body p-4 bg-light rounded-3">
             <form id="filterForm" class="row g-3">
-                <!-- Doctor Filter -->
                 <div class="col-md-3">
                     <label class="form-label fw-bold small text-secondary">
                         <i class="bi bi-person-badge me-1"></i>Doctor
@@ -96,7 +92,6 @@
                     </select>
                 </div>
 
-                <!-- Specialty Filter -->
                 <div class="col-md-3">
                     <label class="form-label fw-bold small text-secondary">
                         <i class="bi bi-hospital me-1"></i>Specialty
@@ -113,7 +108,6 @@
                     </select>
                 </div>
 
-                <!-- Status Filter -->
                 <div class="col-md-3">
                     <label class="form-label fw-bold small text-secondary">
                         <i class="bi bi-tag me-1"></i>Status
@@ -130,7 +124,6 @@
                     </select>
                 </div>
 
-                <!-- Search Input -->
                 <div class="col-md-3">
                     <label class="form-label fw-bold small text-secondary">
                         <i class="bi bi-search me-1"></i>Search
@@ -138,7 +131,6 @@
                     <input type="text" name="SearchTerm" class="form-control border-0 shadow-sm" placeholder="Search patient/EMBG..." />
                 </div>
 
-                <!-- Date Range From -->
                 <div class="col-md-3">
                     <label class="form-label fw-bold small text-secondary">
                         <i class="bi bi-calendar-event me-1"></i>From Date
@@ -146,7 +138,6 @@
                     <input type="date" name="FromDate" class="form-control border-0 shadow-sm" />
                 </div>
 
-                <!-- Date Range To -->
                 <div class="col-md-3">
                     <label class="form-label fw-bold small text-secondary">
                         <i class="bi bi-calendar-event-fill me-1"></i>To Date
@@ -154,7 +145,6 @@
                     <input type="date" name="ToDate" class="form-control border-0 shadow-sm" />
                 </div>
 
-                <!-- Action Buttons -->
                 <div class="col-md-6 d-flex align-items-end gap-2">
                     <button type="submit" class="btn btn-primary px-4 fw-semibold shadow-sm">
                         <i class="bi bi-funnel-fill me-1"></i> Apply Filters
@@ -167,7 +157,6 @@
         </div>
     </div>
 
-    <!-- AJAX Dynamic Table Container -->
     <div id="tableContainer">
         <div class="text-center py-5">
             <div class="spinner-border text-primary" role="status">
@@ -184,9 +173,33 @@
             var formData = $('#filterForm').serialize();
             $.get('@Url.Action("GetAppointmentsTable", "Appointments")', formData, function(data) {
                 $('#tableContainer').html(data);
+                updateKPIs();
             }).fail(function() {
                 $('#tableContainer').html('<div class="alert alert-danger shadow-sm"><i class="bi bi-exclamation-triangle me-2"></i>Error loading appointments. Please check API connection.</div>');
             });
+        }
+
+        function updateKPIs() {
+            var rows = $('#tableContainer table tbody tr');
+            var total = 0;
+            var scheduled = 0;
+            var completed = 0;
+            var canceled = 0;
+
+            rows.each(function() {
+                var rowText = $(this).text();
+                if (rowText.trim().length > 0 && !rowText.includes("No appointments found")) {
+                    total++;
+                    if (rowText.indexOf('Scheduled') !== -1) scheduled++;
+                    if (rowText.indexOf('Completed') !== -1) completed++;
+                    if (rowText.indexOf('Canceled') !== -1) canceled++;
+                }
+            });
+
+            $('#totalCount').text(total);
+            $('#scheduledCount').text(scheduled);
+            $('#completedCount').text(completed);
+            $('#canceledCount').text(canceled);
         }
 
         $(document).ready(function() {

@@ -1,0 +1,87 @@
+﻿@model OrdinacijaWEB.Models.MedicalRecordViewModel
+
+@{
+    ViewData["Title"] = "Medical Record Details";
+}
+
+<style>
+    @@media print {
+        .no-print, nav, footer, .btn {
+            display: none !important;
+        }
+        body {
+            background-color: #fff !important;
+        }
+        .print-card {
+            border: none !important;
+            box-shadow: none !important;
+        }
+    }
+</style>
+
+<div class="container my-4">
+    <div class="d-flex justify-content-between align-items-center mb-3 no-print">
+        <a asp-controller="Patients" asp-action="Details" asp-route-id="@Model.PatientId" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i>Back
+        </a>
+        <button onclick="window.print()" class="btn btn-primary">
+            <i class="bi bi-printer me-1"></i>Print / Save to PDF
+        </button>
+    </div>
+
+    <!-- Извештај за печатење -->
+    <div class="card print-card border-0 shadow-sm p-4">
+        <div class="row border-bottom pb-3 mb-4 align-items-center">
+            <div class="col-8">
+                <h3 class="fw-bold text-primary mb-1"><i class="bi bi-hospital me-2"></i>Ordinacija API</h3>
+                <p class="text-muted mb-0">Medical Examination Report</p>
+            </div>
+            <div class="col-4 text-end">
+                <p class="mb-0 fw-semibold">Date: @Model.RecordDate.ToString("dd.MM.yyyy HH:mm")</p>
+                <small class="text-muted">Record ID: #@Model.Id</small>
+            </div>
+        </div>
+
+        <div class="row mb-4">
+            <div class="col-6">
+                <h6 class="text-uppercase text-muted fw-bold">Patient Info</h6>
+                <p class="fs-5 fw-bold mb-1">@Model.PatientName</p>
+            </div>
+            <div class="col-6 text-end">
+                <h6 class="text-uppercase text-muted fw-bold">Doctor</h6>
+                <p class="fs-5 fw-bold mb-1">Dr. @Model.DoctorName</p>
+            </div>
+        </div>
+
+        <hr />
+
+        <div class="mb-4">
+            <h6 class="text-uppercase text-muted fw-bold">Anamnesis</h6>
+            <div class="p-3 bg-light rounded">
+                @(string.IsNullOrWhiteSpace(Model.Anamnesis) ? "No anamnesis recorded." : Model.Anamnesis)
+            </div>
+        </div>
+
+        <div class="mb-4">
+            <h6 class="text-uppercase text-muted fw-bold">Diagnosis</h6>
+            <div class="p-3 bg-light rounded text-danger fw-bold">
+                @(string.IsNullOrWhiteSpace(Model.Diagnosis) ? "N/A" : Model.Diagnosis)
+            </div>
+        </div>
+
+        <div class="mb-4">
+            <h6 class="text-uppercase text-muted fw-bold">Prescribed Therapy / Treatment</h6>
+            <div class="p-3 bg-light rounded text-success fw-bold">
+                @(string.IsNullOrWhiteSpace(Model.Therapy) ? "No therapy prescribed." : Model.Therapy)
+            </div>
+        </div>
+
+        <div class="row mt-5 pt-4">
+            <div class="col-8"></div>
+            <div class="col-4 text-center border-top pt-2">
+                <small class="text-muted d-block">Doctor's Signature</small>
+                <p class="fw-bold mt-3">Dr. @Model.DoctorName</p>
+            </div>
+        </div>
+    </div>
+</div>

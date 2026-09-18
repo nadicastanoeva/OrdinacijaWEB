@@ -240,5 +240,22 @@ namespace OrdinacijaWEB.Repositories
                 return false;
             }
         }
+
+        public async Task<List<string>> GetOccupiedSlotsAsync(int doctorId, DateTime date)
+        {
+            try
+            {
+                var response = await _httpClient.GetAsync($"api/appointments/occupied-slots?doctorId={doctorId}&date={date:yyyy-MM-dd}");
+                if (response.IsSuccessStatusCode)
+                {
+                    return await response.Content.ReadFromJsonAsync<List<string>>(_jsonOptions) ?? new List<string>();
+                }
+                return new List<string>();
+            }
+            catch
+            {
+                return new List<string>();
+            }
+        }
     }
 }

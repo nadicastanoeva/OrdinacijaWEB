@@ -41,15 +41,7 @@ namespace OrdinacijaWEB.Controllers
         [HttpGet]
         public async Task<IActionResult> Create()
         {
-            var doctors = await _repository.GetDoctorsAsync();
-            ViewBag.Doctors = doctors?.Select(d => new SelectListItem
-            {
-                Value = d.Id.ToString(),
-                Text = !string.IsNullOrEmpty(d.FirstName) ? $"{d.FirstName} {d.LastName}" : d.FullName ?? $"Doctor #{d.Id}"
-            }).ToList() ?? new List<SelectListItem>();
-
-            ViewBag.Statuses = new List<string> { "Scheduled", "In Progress", "Completed", "Cancelled" };
-
+            await PopulateDropdownsAsync();
             return View();
         }
 
@@ -59,16 +51,12 @@ namespace OrdinacijaWEB.Controllers
         {
             if (!ModelState.IsValid)
             {
-                var doctors = await _repository.GetDoctorsAsync();
-                ViewBag.Doctors = doctors?.Select(d => new SelectListItem
-                {
-                    Value = d.Id.ToString(),
-                    Text = !string.IsNullOrEmpty(d.FirstName) ? $"{d.FirstName} {d.LastName}" : d.FullName ?? $"Doctor #{d.Id}"
-                }).ToList() ?? new List<SelectListItem>();
-
-                ViewBag.Statuses = new List<string> { "Scheduled", "In Progress", "Completed", "Cancelled" };
+                await PopulateDropdownsAsync(model.PatientId);
                 return View(model);
             }
+
+            // ВАЖНО: Датумот останува само датум без додавање на времето
+            model.AppointmentDate = model.AppointmentDate.Date;
 
             bool success = await _repository.CreateAsync(model);
             if (success)
@@ -76,15 +64,8 @@ namespace OrdinacijaWEB.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            ModelState.AddModelError("", "Error creating appointment via API.");
-
-            var allDoctors = await _repository.GetDoctorsAsync();
-            ViewBag.Doctors = allDoctors?.Select(d => new SelectListItem
-            {
-                Value = d.Id.ToString(),
-                Text = !string.IsNullOrEmpty(d.FirstName) ? $"{d.FirstName} {d.LastName}" : d.FullName ?? $"Doctor #{d.Id}"
-            }).ToList() ?? new List<SelectListItem>();
-            ViewBag.Statuses = new List<string> { "Scheduled", "In Progress", "Completed", "Cancelled" };
+            ModelState.AddModelError("", "Unable to schedule appointment. The doctor or patient may already have an appointment at this time, or an API error occurred.");
+            await PopulateDropdownsAsync(model.PatientId);
 
             return View(model);
         }
@@ -98,6 +79,76 @@ namespace OrdinacijaWEB.Controllers
                 return Json(new { success = true });
             }
             return Json(new { success = false, message = "An error occurred while deleting the appointment." });
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> SearchPatients(string term)
+        {
+            var patients = await _repository.GetPatientsAsync();
+            if (!string.IsNullOrWhiteSpace(term))
+            {
+                patients = patients.Where(p =>
+                    (!string.IsNullOrEmpty(p.FirstName) && p.FirstName.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
+                    (!string.IsNullOrEmpty(p.LastName) && p.LastName.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
+                    (!string.IsNullOrEmpty(p.EMBG) && p.EMBG.Contains(term))).ToList();
+            }
+
+            var result = patients.Select(p => new
+            {
+                id = p.Id,
+                text = $"{p.FirstName} {p.LastName} (EMBG: {p.EMBG})"
+            });
+
+            return Json(result);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> GetAvailableSlots(int doctorId, DateTime date)
+        {
+            var occupiedTimes = await _repository.GetOccupiedSlotsAsync(doctorId, date) ?? new List<string>();
+
+            var allSlots = new List<object>();
+            var startTime = new TimeSpan(8, 0, 0);
+            var endTime = new TimeSpan(16, 30, 0);
+            var interval = TimeSpan.FromMinutes(30);
+
+            for (var time = startTime; time <= endTime; time = time.Add(interval))
+            {
+                string formattedTime = time.ToString(@"hh\:mm");
+                bool isOccupied = occupiedTimes.Contains(formattedTime);
+
+                allSlots.Add(new
+                {
+                    time = formattedTime,
+                    isAvailable = !isOccupied
+                });
+            }
+
+            return Json(allSlots);
+        }
+
+        private async Task PopulateDropdownsAsync(int selectedPatientId = 0)
+        {
+            var doctors = await _repository.GetDoctorsAsync();
+            ViewBag.Doctors = doctors?.Select(d => new SelectListItem
+            {
+                Value = d.Id.ToString(),
+                Text = !string.IsNullOrEmpty(d.FirstName) ? $"{d.FirstName} {d.LastName}" : d.FullName ?? $"Doctor #{d.Id}"
+            }).ToList() ?? new List<SelectListItem>();
+
+            var patients = await _repository.GetPatientsAsync();
+
+            // Чување на името за Select2 доколку има избрано пациент при грешка
+            if (selectedPatientId > 0 && patients != null)
+            {
+                var patient = patients.FirstOrDefault(p => p.Id == selectedPatientId);
+                if (patient != null)
+                {
+                    ViewBag.SelectedPatientName = $"{patient.FirstName} {patient.LastName} (EMBG: {patient.EMBG})";
+                }
+            }
+
+            ViewBag.Statuses = new List<string> { "Scheduled", "In Progress", "Completed", "Cancelled" };
         }
     }
 }

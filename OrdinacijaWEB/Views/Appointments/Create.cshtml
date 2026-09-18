@@ -4,38 +4,71 @@
     ViewData["Title"] = "New Appointment";
 }
 
-<div class="container py-4" style="max-width: 600px;">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" />
+
+<div class="container py-4" style="max-width: 650px;">
     <div class="card border-0 shadow-sm rounded-4">
         <div class="card-body p-4">
             <h3 class="fw-bold text-primary mb-4">
                 <i class="bi bi-calendar-plus me-2"></i>New Appointment
             </h3>
 
-            <form asp-action="Create" method="post">
+            @if (!ViewData.ModelState.IsValid)
+            {
+                <div class="alert alert-danger alert-dismissible fade show rounded-3 mb-4" role="alert">
+                    <div class="d-flex align-items-center">
+                        <i class="bi bi-exclamation-triangle-fill fs-4 me-3"></i>
+                        <div>
+                            <strong>Booking Failed!</strong>
+                            <div asp-validation-summary="All" class="mb-0"></div>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            }
+
+            <form asp-action="Create" method="post" id="appointmentForm">
                 <div class="mb-3">
-                    <label class="form-label fw-semibold">Patient</label>
-                    <select asp-for="PatientId" class="form-select" asp-items="ViewBag.Patients" required>
-                        <option value="">Select Patient</option>
+                    <label asp-for="PatientId" class="form-label fw-semibold">Patient</label>
+                    <select asp-for="PatientId" id="PatientId" class="form-select" required>
+                        <option value="">Search patient by Name or EMBG...</option>
+                        @if (Model != null && Model.PatientId > 0)
+                        {
+                            <option value="@Model.PatientId" selected="selected">@ViewBag.SelectedPatientName</option>
+                        }
                     </select>
                     <span asp-validation-for="PatientId" class="text-danger"></span>
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label fw-semibold">Doctor</label>
-                    <select asp-for="DoctorId" class="form-select" asp-items="ViewBag.Doctors" required>
+                    <label asp-for="DoctorId" class="form-label fw-semibold">Doctor</label>
+                    <select asp-for="DoctorId" id="DoctorId" class="form-select" asp-items="ViewBag.Doctors" required>
                         <option value="">Select Doctor</option>
                     </select>
                     <span asp-validation-for="DoctorId" class="text-danger"></span>
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label fw-semibold">Date & Time</label>
-                    <input asp-for="AppointmentDate" type="datetime-local" class="form-control" required />
+                    <label asp-for="AppointmentDate" class="form-label fw-semibold">Date</label>
+                    <input asp-for="AppointmentDate" id="AppointmentDate" type="date" class="form-control" required min="@DateTime.Now.ToString("yyyy-MM-dd")" />
                     <span asp-validation-for="AppointmentDate" class="text-danger"></span>
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label fw-semibold">Status</label>
+                    <label class="form-label fw-semibold d-flex justify-content-between">
+                        <span>Select Available Time Slot</span>
+                        <small class="text-muted" id="slotStatusHint">Select doctor & date first</small>
+                    </label>
+                    <input type="hidden" asp-for="AppointmentTime" id="AppointmentTime" required />
+                    <div id="timeSlotsContainer" class="d-flex flex-wrap gap-2 p-3 bg-light rounded-3 border">
+                        <span class="text-muted small">Please select a doctor and date to see available time slots.</span>
+                    </div>
+                    <span asp-validation-for="AppointmentTime" class="text-danger"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Status" class="form-label fw-semibold">Status</label>
                     <select asp-for="Status" class="form-select">
                         <option value="Scheduled">Scheduled</option>
                         <option value="In Progress">In Progress</option>
@@ -51,3 +84,112 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <script>
+        $(document).ready(function () {
+            $('#PatientId').select2({
+                theme: 'bootstrap-5',
+                placeholder: 'Search patient by Name or EMBG...',
+                allowClear: true,
+                minimumInputLength: 2,
+                ajax: {
+                    url: '@Url.Action("SearchPatients", "Appointments")',
+                    dataType: 'json',
+                    delay: 300,
+                    data: function (params) {
+                        return { term: params.term };
+                    },
+                    processResults: function (data) {
+                        return { results: data };
+                    },
+                    cache: true
+                }
+            });
+
+            $('#DoctorId').select2({
+                theme: 'bootstrap-5',
+                placeholder: 'Select Doctor...',
+                allowClear: true
+            });
+
+            $('#DoctorId').on('change.select2 select2:select select2:clear change', function () {
+                loadAvailableSlots();
+            });
+
+            $('#AppointmentDate').on('change input', function () {
+                loadAvailableSlots();
+            });
+
+            if ($('#DoctorId').val() && $('#AppointmentDate').val()) {
+                loadAvailableSlots();
+            }
+
+            function loadAvailableSlots() {
+                var doctorId = $('#DoctorId').val();
+                var date = $('#AppointmentDate').val();
+                var container = $('#timeSlotsContainer');
+                var hint = $('#slotStatusHint');
+                var selectedTime = $('#AppointmentTime').val();
+
+                if (!doctorId || !date) {
+                    container.html('<span class="text-muted small">Please select a doctor and date to see available time slots.</span>');
+                    hint.text('Select doctor & date first');
+                    $('#AppointmentTime').val('');
+                    return;
+                }
+
+                container.html('<div class="spinner-border spinner-border-sm text-primary" role="status"></div> <span class="ms-2 small text-muted">Checking available slots...</span>');
+
+                $.ajax({
+                    url: '@Url.Action("GetAvailableSlots", "Appointments")',
+                    type: 'GET',
+                    data: { doctorId: doctorId, date: date },
+                    success: function (slots) {
+                        container.empty();
+                        hint.text('Green = Available | Red = Occupied');
+
+                        if (!slots || slots.length === 0) {
+                            container.html('<span class="text-danger small">No working slots available for this date.</span>');
+                            $('#AppointmentTime').val('');
+                            return;
+                        }
+
+                        $.each(slots, function (index, slot) {
+                            var btn = $('<button type="button" class="btn btn-sm slot-btn"></button>');
+                            btn.text(slot.time);
+
+                            var timeFormatted = slot.time.length === 5 ? slot.time + ':00' : slot.time;
+
+                            if (slot.isAvailable) {
+                                if (selectedTime && selectedTime.substring(0, 5) === slot.time) {
+                                    btn.addClass('btn-success text-white');
+                                } else {
+                                    btn.addClass('btn-outline-success');
+                                }
+
+                                btn.on('click', function () {
+                                    $('.slot-btn').filter(function() {
+                                        return !$(this).is(':disabled');
+                                    }).removeClass('btn-success text-white').addClass('btn-outline-success');
+
+                                    $(this).removeClass('btn-outline-success').addClass('btn-success text-white');
+                                    $('#AppointmentTime').val(timeFormatted);
+                                });
+                            } else {
+                                btn.addClass('btn-outline-danger disabled').attr('disabled', 'disabled');
+                                btn.attr('title', 'Slot already occupied');
+                            }
+
+                            container.append(btn);
+                        });
+                    },
+                    error: function () {
+                        container.html('<span class="text-danger small">Error loading available slots.</span>');
+                    }
+                });
+            }
+        });
+    </script>
+}

@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using System.Net.Http.Json;
 using OrdinacijaWEB.Models;
 using OrdinacijaWEB.Repositories;
 
@@ -8,13 +9,16 @@ namespace OrdinacijaWEB.Controllers
     {
         private readonly IMedicalRecordRepository _medicalRecordRepository;
         private readonly IAppointmentRepository _appointmentRepository;
+        private readonly HttpClient _httpClient;
 
         public MedicalRecordController(
             IMedicalRecordRepository medicalRecordRepository,
-            IAppointmentRepository appointmentRepository)
+            IAppointmentRepository appointmentRepository,
+            IHttpClientFactory httpClientFactory)
         {
             _medicalRecordRepository = medicalRecordRepository;
             _appointmentRepository = appointmentRepository;
+            _httpClient = httpClientFactory.CreateClient("OrdinacijaAPI");
         }
 
         [HttpGet]
@@ -39,7 +43,6 @@ namespace OrdinacijaWEB.Controllers
             return View(model);
         }
 
-     
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(MedicalRecordViewModel model)
@@ -60,6 +63,23 @@ namespace OrdinacijaWEB.Controllers
 
             TempData["Success"] = "Medical record saved and appointment completed successfully!";
             return RedirectToAction("Index", "Appointments");
+        }
+
+        public async Task<IActionResult> Details(int id)
+        {
+            var record = await _httpClient.GetFromJsonAsync<MedicalRecordViewModel>($"api/MedicalRecord/{id}");
+            if (record == null) 
+                return NotFound();
+
+            var patient = await _httpClient.GetFromJsonAsync<Patient>($"api/patients/{record.PatientId}");
+            var doctor = await _httpClient.GetFromJsonAsync<Doctor>($"api/doctors/{record.DoctorId}");
+
+            if (patient != null) 
+                record.PatientName = $"{patient.FirstName} {patient.LastName}";
+            if (doctor != null) 
+                record.DoctorName = $"{doctor.FirstName} {doctor.LastName}";
+
+            return View(record);
         }
     }
 }
