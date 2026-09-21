@@ -1,0 +1,126 @@
+﻿@{
+    ViewData["Title"] = "Available Slots";
+}
+
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="h3 fw-bold text-primary mb-1">
+                <i class="bi bi-clock-history me-2"></i>Available Slots
+            </h2>
+            <p class="text-muted small mb-0">Search and view real-time available appointment slots by doctor and specialty</p>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-body p-4 bg-light rounded-4">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label fw-bold small text-secondary">
+                        <i class="bi bi-person-badge me-1"></i>Doctor
+                    </label>
+                    <select id="doctorSelect" class="form-select border-0 shadow-sm" asp-items="ViewBag.Doctors">
+                        <option value="">-- Select Doctor --</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-bold small text-secondary">
+                        <i class="bi bi-hospital me-1"></i>Specialty
+                    </label>
+                    <select id="specialtySelect" class="form-select border-0 shadow-sm">
+                        <option value="">All Specialties</option>
+                        @if (ViewBag.Specialties != null)
+                        {
+                            foreach (var s in (List<string>)ViewBag.Specialties)
+                            {
+                                <option value="@s">@s</option>
+                            }
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-bold small text-secondary">
+                        <i class="bi bi-calendar-event me-1"></i>Date
+                    </label>
+                    <input type="date" id="dateInput" class="form-control border-0 shadow-sm" />
+                </div>
+            </div>
+            <div class="mt-3 text-end">
+                <button id="searchBtn" class="btn btn-primary px-4 fw-semibold shadow-sm">
+                    <i class="bi bi-search me-1"></i> Search Slots
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4 p-4">
+        <h5 class="fw-bold text-dark mb-3">
+            <i class="bi bi-grid-3x3-gap-fill me-2 text-primary"></i>Available Time Slots
+        </h5>
+        <div id="slotsResult" class="row g-3">
+            <div class="text-center py-5 text-muted">
+                <i class="bi bi-calendar2-range fs-1 text-secondary opacity-50 d-block mb-2"></i>
+                <p class="mb-0">Select a doctor and date above to display available appointment slots.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(document).ready(function () {
+            var today = new Date().toISOString().split('T')[0];
+            $('#dateInput').val(today);
+        });
+
+        $('#searchBtn').on('click', function () {
+            var doctorId = $('#doctorSelect').val();
+            var date = $('#dateInput').val();
+
+            if (!doctorId || !date) {
+                alert('Please select both a doctor and a date.');
+                return;
+            }
+
+            $('#slotsResult').html(`
+                <div class="text-center py-5">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading slots...</span>
+                    </div>
+                    <p class="text-muted small mt-2">Checking schedule availability...</p>
+                </div>
+            `);
+
+            $.get('@Url.Action("GetFreeSlots", "Appointments")', { doctorId: doctorId, date: date }, function (slots) {
+                var html = '';
+                if (!slots || slots.length === 0) {
+                    html = `
+                        <div class="text-center py-5 text-muted">
+                            <i class="bi bi-calendar-x fs-1 text-danger opacity-75 d-block mb-2"></i>
+                            <h6 class="fw-semibold text-dark">No Available Slots Found</h6>
+                            <p class="small text-muted mb-0">There are no open time slots for the selected doctor on this date.</p>
+                        </div>
+                    `;
+                } else {
+                    slots.forEach(function (slot) {
+                        html += `
+                            <div class="col-6 col-sm-4 col-md-3 col-lg-2">
+                                <div class="p-3 text-center rounded-3 bg-success bg-opacity-10 border border-success border-opacity-25 shadow-sm">
+                                    <i class="bi bi-clock me-1 text-success"></i>
+                                    <span class="fw-bold text-success fs-6">${slot}</span>
+                                </div>
+                            </div>
+                        `;
+                    });
+                }
+                $('#slotsResult').html(html);
+            }).fail(function () {
+                $('#slotsResult').html(`
+                    <div class="alert alert-danger shadow-sm my-3">
+                        <i class="bi bi-exclamation-triangle me-2"></i>An error occurred while fetching available slots.
+                    </div>
+                `);
+            });
+        });
+    </script>
+}

@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using OrdinacijaWEB.Models;
 using OrdinacijaWEB.Repositories;
@@ -28,6 +29,23 @@ namespace OrdinacijaWEB.Controllers
                 }).ToList() ?? new List<SelectListItem>();
 
                 ViewBag.Specialties = specialties?.ToList() ?? new List<string>();
+
+                if (User.IsInRole("Doctor"))
+                {
+                    var docClaim = User.FindFirst("DoctorId")?.Value;
+                    if (int.TryParse(docClaim, out int docId))
+                    {
+                        ViewBag.CurrentDoctorId = docId;
+                    }
+                    else
+                    {
+                        var doctor = doctors?.FirstOrDefault(d => $"{d.FirstName} {d.LastName}" == User.Identity?.Name || d.FullName == User.Identity?.Name);
+                        if (doctor != null)
+                        {
+                            ViewBag.CurrentDoctorId = doctor.Id;
+                        }
+                    }
+                }
             }
             catch
             {
@@ -44,6 +62,24 @@ namespace OrdinacijaWEB.Controllers
         {
             try
             {
+                if (User.IsInRole("Doctor"))
+                {
+                    var docClaim = User.FindFirst("DoctorId")?.Value;
+                    if (int.TryParse(docClaim, out int docId))
+                    {
+                        filter.DoctorId = docId;
+                    }
+                    else
+                    {
+                        var doctors = await _repository.GetDoctorsAsync();
+                        var doctor = doctors?.FirstOrDefault(d => $"{d.FirstName} {d.LastName}" == User.Identity?.Name || d.FullName == User.Identity?.Name);
+                        if (doctor != null)
+                        {
+                            filter.DoctorId = doctor.Id;
+                        }
+                    }
+                }
+
                 var appointments = await _repository.GetFilteredAppointmentsAsync(filter);
                 return PartialView("_AppointmentsTablePartial", appointments ?? new List<AppointmentViewModel>());
             }
@@ -194,6 +230,101 @@ namespace OrdinacijaWEB.Controllers
             }
 
             return Json(allSlots);
+        }
+
+        [Authorize(Roles = "Doctor,Administrator")]
+        [HttpPost]
+        public async Task<IActionResult> StartExam(int id)
+        {
+            var appointment = await _repository.GetByIdAsync(id);
+            if (appointment == null)
+            {
+                return Json(new { success = false, message = "Appointment not found." });
+            }
+
+            if (appointment.Status != "Scheduled")
+            {
+                return Json(new { success = false, message = "Only a scheduled appointment can be started." });
+            }
+
+            appointment.Id = id;
+            appointment.Status = "In Progress";
+
+            bool success = await _repository.UpdateAsync(appointment);
+            if (!success)
+            {
+                return Json(new { success = false, message = "Unable to update appointment status." });
+            }
+
+            return Json(new { success = true });
+        }
+
+        [Authorize(Roles = "Doctor,Administrator")]
+        [HttpPost]
+        public async Task<IActionResult> CompleteExam(int id, string notes)
+        {
+            var appointment = await _repository.GetByIdAsync(id);
+            if (appointment == null)
+            {
+                return Json(new { success = false, message = "Appointment not found." });
+            }
+
+            if (appointment.Status != "In Progress")
+            {
+                return Json(new { success = false, message = "Only an appointment 'In Progress' can be completed." });
+            }
+
+            appointment.Id = id;
+            appointment.Status = "Completed";
+            appointment.Notes = notes;
+
+            bool success = await _repository.UpdateAsync(appointment);
+            if (!success)
+            {
+                return Json(new { success = false, message = "Unable to update appointment status." });
+            }
+
+            return Json(new { success = true });
+        }
+
+        [Authorize]
+        [HttpGet]
+        public async Task<IActionResult> FreeSlots()
+        {
+            var doctors = await _repository.GetDoctorsAsync();
+            ViewBag.Doctors = doctors?.Select(d => new SelectListItem
+            {
+                Value = d.Id.ToString(),
+                Text = !string.IsNullOrEmpty(d.FirstName) ? $"{d.FirstName} {d.LastName}" : d.FullName ?? $"Doctor #{d.Id}"
+            }).ToList() ?? new List<SelectListItem>();
+
+            var specialties = await _repository.GetSpecialtiesAsync();
+            ViewBag.Specialties = specialties?.ToList() ?? new List<string>();
+
+            return View();
+        }
+
+        [Authorize]
+        [HttpGet]
+        public async Task<IActionResult> GetFreeSlots(int doctorId, DateTime date)
+        {
+            var occupiedTimes = await _repository.GetOccupiedSlotsAsync(doctorId, date) ?? new List<string>();
+
+            var startTime = new TimeSpan(8, 0, 0);
+            var endTime = new TimeSpan(16, 0, 0);
+            var interval = TimeSpan.FromMinutes(30);
+
+            var freeSlots = new List<string>();
+            for (var time = startTime; time < endTime; time = time.Add(interval))
+            {
+                string formattedTime = time.ToString(@"hh\:mm");
+                if (!occupiedTimes.Contains(formattedTime))
+                {
+                    freeSlots.Add(formattedTime);
+                }
+            }
+
+            return Json(freeSlots);
         }
 
         private async Task PopulateDropdownsAsync(int selectedPatientId = 0, int selectedDoctorId = 0)

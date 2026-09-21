@@ -4,8 +4,63 @@
     ViewData["Title"] = "Appointments Management";
 }
 
+<style>
+    #printArea {
+        display: none;
+    }
+
+    @@media print {
+        body * {
+            visibility: hidden !important;
+        }
+
+        #printArea, #printArea * {
+            visibility: visible !important;
+        }
+
+        #printArea {
+            display: block !important;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 10px;
+        }
+
+        #printArea .print-header {
+            text-align: center;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #000;
+            padding-bottom: 10px;
+        }
+
+        #printArea table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+        #printArea table th,
+        #printArea table td {
+            border: 1px solid #444;
+            padding: 8px 10px;
+            text-align: left;
+            color: #000;
+            background: transparent;
+            -webkit-print-color-adjust: exact;
+        }
+
+        #printArea table th {
+            background-color: #f2f2f2 !important;
+            font-weight: bold;
+        }
+    }
+</style>
+
+<div id="printArea"></div>
+
 <div class="container-fluid py-3">
-    <div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 no-print">
         <div>
             <h2 class="h3 fw-bold text-primary mb-1">
                 <i class="bi bi-calendar-check-fill me-2"></i>Appointments
@@ -16,7 +71,7 @@
             <button type="button" onclick="exportToCSV()" class="btn btn-outline-success shadow-sm fw-semibold">
                 <i class="bi bi-file-earmark-excel me-1"></i> Excel (CSV)
             </button>
-            <button type="button" onclick="window.print()" class="btn btn-outline-danger shadow-sm fw-semibold">
+            <button type="button" onclick="printAppointments()" class="btn btn-outline-danger shadow-sm fw-semibold">
                 <i class="bi bi-file-earmark-pdf me-1"></i> Print / PDF
             </button>
             <a asp-action="Create" class="btn btn-primary shadow-sm fw-semibold">
@@ -25,7 +80,7 @@
         </div>
     </div>
 
-    <div class="row g-3 mb-4">
+    <div class="row g-3 mb-4 no-print">
         <div class="col-md-3">
             <div class="card border-0 shadow-sm rounded-3 bg-primary text-white p-3">
                 <div class="d-flex align-items-center justify-content-between">
@@ -80,16 +135,24 @@
         </div>
     </div>
 
-    <div class="card border-0 shadow-sm rounded-3 mb-4">
+    <div class="card border-0 shadow-sm rounded-3 mb-4 no-print">
         <div class="card-body p-4 bg-light rounded-3">
             <form id="filterForm" class="row g-3">
                 <div class="col-md-3">
                     <label class="form-label fw-bold small text-secondary">
                         <i class="bi bi-person-badge me-1"></i>Doctor
                     </label>
-                    <select name="DoctorId" class="form-select border-0 shadow-sm" asp-items="ViewBag.Doctors">
-                        <option value="">All Doctors</option>
-                    </select>
+                    @if (User.IsInRole("Doctor"))
+                    {
+                        <input type="text" class="form-control border-0 shadow-sm" value="Dr. @User.Identity?.Name" readonly disabled />
+                        <input type="hidden" name="DoctorId" value="@ViewBag.CurrentDoctorId" />
+                    }
+                    else
+                    {
+                        <select name="DoctorId" class="form-select border-0 shadow-sm" asp-items="ViewBag.Doctors">
+                            <option value="">All Doctors</option>
+                        </select>
+                    }
                 </div>
 
                 <div class="col-md-3">
@@ -169,14 +232,81 @@
 
 @section Scripts {
     <script>
-        function loadAppointments() {
+        var currentDoctorName = '@(User.Identity != null && User.Identity.IsAuthenticated ? User.Identity.Name : "")';
+
+        function loadAppointments(callback) {
             var formData = $('#filterForm').serialize();
             $.get('@Url.Action("GetAppointmentsTable", "Appointments")', formData, function(data) {
                 $('#tableContainer').html(data);
                 updateKPIs();
+                if (typeof callback === 'function') {
+                    callback();
+                }
             }).fail(function() {
                 $('#tableContainer').html('<div class="alert alert-danger shadow-sm"><i class="bi bi-exclamation-triangle me-2"></i>Error loading appointments. Please check API connection.</div>');
             });
+        }
+
+        function startExam(id) {
+            if (confirm('Are you sure you want to start the examination?')) {
+                $.post('@Url.Action("StartExam", "Appointments")', { id: id }, function (response) {
+                    if (response.success) {
+                        loadAppointments();
+                    } else {
+                        alert(response.message);
+                    }
+                });
+            }
+        }
+
+        function completeExam(id) {
+            var notes = prompt('Enter examination notes:');
+            if (notes !== null) {
+                $.post('@Url.Action("CompleteExam", "Appointments")', { id: id, notes: notes }, function (response) {
+                    if (response.success) {
+                        loadAppointments();
+                    } else {
+                        alert(response.message);
+                    }
+                });
+            }
+        }
+
+        function printAppointments() {
+            loadAppointments(function() {
+                buildPrintArea();
+                setTimeout(function() {
+                    window.print();
+                }, 50);
+            });
+        }
+
+        function buildPrintArea() {
+            var sourceTable = document.querySelector('#tableContainer table');
+            var html = '';
+
+            html += '<div class="print-header">';
+            html += '<h2>Healthcare Clinic - Appointments Report</h2>';
+            if (currentDoctorName) {
+                html += '<h4 style="margin-top:5px;color:#333;">Doctor: ' + currentDoctorName + '</h4>';
+            }
+            html += '<p>Generated on: ' + new Date().toLocaleString() + '</p>';
+            html += '</div>';
+
+            if (sourceTable) {
+                var clone = sourceTable.cloneNode(true);
+                clone.querySelectorAll('tr').forEach(function(row) {
+                    var cells = row.querySelectorAll('th, td');
+                    if (cells.length > 0) {
+                        cells[cells.length - 1].remove();
+                    }
+                });
+                html += clone.outerHTML;
+            } else {
+                html += '<p>No appointments found.</p>';
+            }
+
+            document.getElementById('printArea').innerHTML = html;
         }
 
         function updateKPIs() {
@@ -188,7 +318,7 @@
 
             rows.each(function() {
                 var rowText = $(this).text();
-                if (rowText.trim().length > 0 && !rowText.includes("No appointments found")) {
+                if (rowText.trim().length > 0 && !rowText.includes("No matching appointments found")) {
                     total++;
                     if (rowText.indexOf('Scheduled') !== -1) scheduled++;
                     if (rowText.indexOf('Completed') !== -1) completed++;
@@ -234,23 +364,34 @@
                 alert("No data available to export.");
                 return;
             }
-            
+
             let rows = Array.from(table.querySelectorAll("tr"));
-            let csvContent = "data:text/csv;charset=utf-8,";
+            let csvRows = [];
 
             rows.forEach(row => {
                 let cols = Array.from(row.querySelectorAll("th, td"));
-                let rowData = cols.slice(0, cols.length - 1).map(col => `"${col.innerText.trim().replace(/\n/g, ' ')}"`).join(",");
-                csvContent += rowData + "\r\n";
+                if (cols.length > 0) {
+                    let rowData = cols.slice(0, cols.length - 1).map(col => {
+                        let text = col.innerText.replace(/(\r\n|\n|\r)/gm, " ").trim();
+                        return `"${text.replace(/"/g, '""')}"`;
+                    }).join(",");
+                    csvRows.push(rowData);
+                }
             });
 
-            let encodedUri = encodeURI(csvContent);
+            let csvString = "\uFEFF" + csvRows.join("\n");
+            let blob = new Blob([csvString], { type: "text/csv;charset=utf-8;" });
             let link = document.createElement("a");
-            link.setAttribute("href", encodedUri);
-            link.setAttribute("download", `Appointments_${new Date().toISOString().slice(0,10)}.csv`);
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
+
+            if (link.download !== undefined) {
+                let url = URL.createObjectURL(blob);
+                link.setAttribute("href", url);
+                link.setAttribute("download", `Appointments_${new Date().toISOString().slice(0, 10)}.csv`);
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            }
         }
     </script>
 }

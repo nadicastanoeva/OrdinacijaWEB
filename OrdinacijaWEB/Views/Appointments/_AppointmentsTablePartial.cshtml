@@ -50,10 +50,24 @@
                                 </td>
                                 <td class="text-end pe-4">
                                     <div class="btn-group btn-group-sm">
+                                        @if (item.Status == "Scheduled" && (User.IsInRole("Doctor") || User.IsInRole("Administrator")))
+                                        {
+                                            <button type="button" onclick="startExam(@item.Id)" class="btn btn-outline-primary" title="Start Exam">
+                                                <i class="bi bi-play-fill"></i> Start
+                                            </button>
+                                        }
+
+                                        @if ((item.Status == "InProgress" || item.Status == "In Progress") && (User.IsInRole("Doctor") || User.IsInRole("Administrator")))
+                                        {
+                                            <button type="button" onclick="completeExam(@item.Id)" class="btn btn-outline-success" title="Complete Exam">
+                                                <i class="bi bi-check-lg"></i> Complete
+                                            </button>
+                                        }
+
                                         @if (item.Status != "Completed" && item.Status != "Canceled")
                                         {
-                                            <a asp-controller="MedicalRecord" asp-action="Create" 
-                                               asp-route-appointmentId="@item.Id" 
+                                            <a asp-controller="MedicalRecord" asp-action="Create"
+                                               asp-route-appointmentId="@item.Id"
                                                class="btn btn-outline-primary" title="Medical Record / Examine">
                                                 <i class="bi bi-file-earmark-medical"></i> Examine
                                             </a>
