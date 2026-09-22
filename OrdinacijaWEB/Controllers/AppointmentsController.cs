@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using OrdinacijaWEB.Models;
 using OrdinacijaWEB.Repositories;
+using OrdinacijaWEB.Utils;
 
 namespace OrdinacijaWEB.Controllers
 {
@@ -39,7 +40,7 @@ namespace OrdinacijaWEB.Controllers
                     }
                     else
                     {
-                        var doctor = doctors?.FirstOrDefault(d => $"{d.FirstName} {d.LastName}" == User.Identity?.Name || d.FullName == User.Identity?.Name);
+                        var doctor = DoctorMatcher.FindByUsername(doctors, User.Identity?.Name);
                         if (doctor != null)
                         {
                             ViewBag.CurrentDoctorId = doctor.Id;
@@ -72,7 +73,7 @@ namespace OrdinacijaWEB.Controllers
                     else
                     {
                         var doctors = await _repository.GetDoctorsAsync();
-                        var doctor = doctors?.FirstOrDefault(d => $"{d.FirstName} {d.LastName}" == User.Identity?.Name || d.FullName == User.Identity?.Name);
+                        var doctor = DoctorMatcher.FindByUsername(doctors, User.Identity?.Name);
                         if (doctor != null)
                         {
                             filter.DoctorId = doctor.Id;
@@ -207,14 +208,32 @@ namespace OrdinacijaWEB.Controllers
             return Json(result);
         }
 
+        private static bool IsWorkingDay(Doctor? doctor, DateTime date)
+        {
+            var workDaysRaw = string.IsNullOrWhiteSpace(doctor?.WorkDays) ? "1,2,3,4,5" : doctor.WorkDays;
+            var workDays = workDaysRaw.Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet();
+
+            // ISO: Monday=1 ... Sunday=7
+            int isoDay = ((int)date.DayOfWeek == 0) ? 7 : (int)date.DayOfWeek;
+            return workDays.Contains(isoDay.ToString());
+        }
+
         [HttpGet]
         public async Task<IActionResult> GetAvailableSlots(int doctorId, DateTime date)
         {
+            var doctors = await _repository.GetDoctorsAsync();
+            var doctor = doctors?.FirstOrDefault(d => d.Id == doctorId);
+
+            if (!IsWorkingDay(doctor, date))
+            {
+                return Json(new List<object>());
+            }
+
             var occupiedTimes = await _repository.GetOccupiedSlotsAsync(doctorId, date) ?? new List<string>();
 
             var allSlots = new List<object>();
-            var startTime = new TimeSpan(8, 0, 0);
-            var endTime = new TimeSpan(16, 30, 0);
+            var startTime = doctor?.WorkStartTime ?? new TimeSpan(8, 0, 0);
+            var endTime = doctor?.WorkEndTime ?? new TimeSpan(16, 30, 0);
             var interval = TimeSpan.FromMinutes(30);
 
             for (var time = startTime; time <= endTime; time = time.Add(interval))
@@ -308,10 +327,18 @@ namespace OrdinacijaWEB.Controllers
         [HttpGet]
         public async Task<IActionResult> GetFreeSlots(int doctorId, DateTime date)
         {
+            var doctors = await _repository.GetDoctorsAsync();
+            var doctor = doctors?.FirstOrDefault(d => d.Id == doctorId);
+
+            if (!IsWorkingDay(doctor, date))
+            {
+                return Json(new List<string>());
+            }
+
             var occupiedTimes = await _repository.GetOccupiedSlotsAsync(doctorId, date) ?? new List<string>();
 
-            var startTime = new TimeSpan(8, 0, 0);
-            var endTime = new TimeSpan(16, 0, 0);
+            var startTime = doctor?.WorkStartTime ?? new TimeSpan(8, 0, 0);
+            var endTime = doctor?.WorkEndTime ?? new TimeSpan(16, 0, 0);
             var interval = TimeSpan.FromMinutes(30);
 
             var freeSlots = new List<string>();

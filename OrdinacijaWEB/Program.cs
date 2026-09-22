@@ -25,6 +25,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     });
 
 builder.Services.AddHttpClient<IMedicalRecordRepository, MedicalRecordRepository>();
+builder.Services.AddHttpClient<IDoctorWorkingHoursRepository, DoctorWorkingHoursRepository>();
 
 var app = builder.Build();
 

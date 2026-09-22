@@ -1,0 +1,247 @@
+﻿@model OrdinacijaWEB.Models.WorkingHoursPageViewModel
+
+@{
+    ViewData["Title"] = "Working Hours Schedule";
+}
+@Html.AntiForgeryToken()
+
+<div class="container-fluid py-3">
+    <h2 class="h3 fw-bold text-primary mb-4">
+        <i class="bi bi-calendar-week me-2"></i>Working Hours Schedule
+    </h2>
+
+    @if (User.IsInRole("Administrator"))
+    {
+        <div class="card border-0 shadow-sm rounded-3 mb-4">
+            <div class="card-body p-4">
+                <label class="form-label fw-bold small text-secondary">Select Doctor</label>
+                <select id="doctorSelect" class="form-select" asp-items="ViewBag.Doctors" onchange="window.location.href='@Url.Action("Index")?doctorId=' + this.value">
+                    <option value="">Select a doctor</option>
+                </select>
+            </div>
+        </div>
+    }
+
+    @if (ViewBag.SelectedDoctorId > 0)
+    {
+        <div class="card border-0 shadow-sm rounded-3 mb-4">
+            <div class="card-body p-4">
+                <h5 class="fw-bold mb-3">Default Working Hours</h5>
+                <p class="text-muted small">This applies to every day unless overridden below.</p>
+                <div class="row g-3 align-items-end">
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold small text-secondary">Start Time</label>
+                        <input type="time" id="defaultStartTime" class="form-control" value="@Model.DefaultStartTime.ToString(@"hh\:mm")" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold small text-secondary">End Time</label>
+                        <input type="time" id="defaultEndTime" class="form-control" value="@Model.DefaultEndTime.ToString(@"hh\:mm")" />
+                    </div>
+                </div>
+
+                <div class="mt-3">
+                    <label class="form-label fw-bold small text-secondary d-block">Working Days</label>
+                    @{
+                        var selectedDays = (Model.DefaultWorkDays ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet();
+                        var dayNames = new (string Value, string Label)[]
+                        {
+                            ("1", "Mon"), ("2", "Tue"), ("3", "Wed"), ("4", "Thu"),
+                            ("5", "Fri"), ("6", "Sat"), ("7", "Sun")
+                        };
+                    }
+                    @foreach (var day in dayNames)
+                    {
+                        <div class="form-check form-check-inline">
+                            <input type="checkbox" class="form-check-input workday-checkbox" id="workday_@day.Value" value="@day.Value" checked="@(selectedDays.Contains(day.Value))" />
+                            <label class="form-check-label" for="workday_@day.Value">@day.Label</label>
+                        </div>
+                    }
+                </div>
+
+                <div class="row g-3 align-items-end mt-1">
+                    <div class="col-md-3">
+                        <button type="button" id="saveDefaultBtn" class="btn btn-primary fw-semibold">
+                            <i class="bi bi-check-lg me-1"></i> Save Default Hours
+                        </button>
+                    </div>
+                    <div class="col-md-3">
+                        <span id="defaultSavedIndicator" class="text-success small" style="display:none;">
+                            <i class="bi bi-check-circle-fill"></i> Saved
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm rounded-3 mb-4">
+            <div class="card-body p-4">
+                <h5 class="fw-bold mb-3">Add Exception (day off or custom hours for a specific date)</h5>
+                <div class="row g-3 align-items-end">
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold small text-secondary">Date</label>
+                        <input type="date" id="exceptionDate" class="form-control" min="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label fw-bold small text-secondary">Day off</label>
+                        <div class="form-check mt-2">
+                            <input type="checkbox" class="form-check-input" id="exceptionDayOff" />
+                            <label class="form-check-label" for="exceptionDayOff">Yes</label>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label fw-bold small text-secondary">Start Time</label>
+                        <input type="time" id="exceptionStartTime" class="form-control" value="08:00" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label fw-bold small text-secondary">End Time</label>
+                        <input type="time" id="exceptionEndTime" class="form-control" value="16:00" />
+                    </div>
+                    <div class="col-md-3">
+                        <button type="button" id="addExceptionBtn" class="btn btn-success fw-semibold">
+                            <i class="bi bi-plus-circle me-1"></i> Add Exception
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm rounded-3">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" id="exceptionsTable">
+                        <thead class="bg-light border-bottom">
+                            <tr>
+                                <th class="ps-4 py-3">Date</th>
+                                <th class="py-3">Type</th>
+                                <th class="py-3">Hours</th>
+                                <th class="py-3 pe-4 text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (Model.Exceptions.Any())
+                            {
+                                @foreach (var ex in Model.Exceptions)
+                                {
+                                    <tr data-date="@ex.WorkDate.ToString("yyyy-MM-dd")">
+                                        <td class="ps-4 fw-semibold">@ex.WorkDate.ToString("ddd, dd MMM yyyy")</td>
+                                        <td>
+                                            @if (ex.IsDayOff)
+                                            {
+                                                <span class="badge bg-danger">Day off</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-info text-dark">Custom hours</span>
+                                            }
+                                        </td>
+                                        <td>
+                                            @(ex.IsDayOff ? "-" : $"{ex.StartTime?.ToString(@"hh\:mm")} - {ex.EndTime?.ToString(@"hh\:mm")}")
+                                        </td>
+                                        <td class="pe-4 text-end">
+                                            <button type="button" class="btn btn-sm btn-outline-danger remove-exception-btn">
+                                                <i class="bi bi-trash"></i> Remove
+                                            </button>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                            else
+                            {
+                                <tr>
+                                    <td colspan="4" class="text-center py-4 text-muted">No exceptions added.</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="alert alert-info">No doctor selected.</div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        var doctorId = @Model.DoctorId;
+
+        function getAntiForgeryToken() {
+            return $('input[name="__RequestVerificationToken"]').val();
+        }
+
+        $('#exceptionDayOff').on('change', function () {
+            var isChecked = $(this).is(':checked');
+            $('#exceptionStartTime, #exceptionEndTime').prop('disabled', isChecked);
+        });
+
+        $('#saveDefaultBtn').on('click', function () {
+            var selectedDays = $('.workday-checkbox:checked').map(function () {
+                return $(this).val();
+            }).get().join(',');
+
+            $.post('@Url.Action("SaveDefaultHours", "WorkingHours")', {
+                __RequestVerificationToken: getAntiForgeryToken(),
+                doctorId: doctorId,
+                startTime: $('#defaultStartTime').val(),
+                endTime: $('#defaultEndTime').val(),
+                workDays: selectedDays
+            }, function (response) {
+                if (response.success) {
+                    $('#defaultSavedIndicator').show().delay(2000).fadeOut();
+                } else {
+                    alert('Error saving default hours.');
+                }
+            }).fail(function () {
+                alert('Error saving default hours.');
+            });
+        });
+
+        $('#addExceptionBtn').on('click', function () {
+            var workDate = $('#exceptionDate').val();
+            if (!workDate) {
+                alert('Please select a date.');
+                return;
+            }
+
+            $.post('@Url.Action("AddException", "WorkingHours")', {
+                __RequestVerificationToken: getAntiForgeryToken(),
+                doctorId: doctorId,
+                workDate: workDate,
+                isDayOff: $('#exceptionDayOff').is(':checked'),
+                startTime: $('#exceptionStartTime').val(),
+                endTime: $('#exceptionEndTime').val()
+            }, function (response) {
+                if (response.success) {
+                    location.reload();
+                } else {
+                    alert('Error adding exception.');
+                }
+            }).fail(function () {
+                alert('Error adding exception.');
+            });
+        });
+
+        $('.remove-exception-btn').on('click', function () {
+            var row = $(this).closest('tr');
+            var workDate = row.data('date');
+
+            if (confirm('Remove this exception?')) {
+                $.post('@Url.Action("RemoveException", "WorkingHours")', {
+                    __RequestVerificationToken: getAntiForgeryToken(),
+                    doctorId: doctorId,
+                    workDate: workDate
+                }, function (response) {
+                    if (response.success) {
+                        row.remove();
+                    } else {
+                        alert('Error removing exception.');
+                    }
+                }).fail(function () {
+                    alert('Error removing exception.');
+                });
+            }
+        });
+    </script>
+}
