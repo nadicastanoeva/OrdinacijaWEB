@@ -4,12 +4,20 @@
     ViewData["Title"] = "Create Patient";
 }
 
+<style>
+    .field-valid { border-color: #198754 !important; }
+    .field-invalid { border-color: #dc3545 !important; }
+    .field-feedback { font-size: 0.85rem; margin-top: 4px; display: none; }
+    .field-feedback.valid { color: #198754; }
+    .field-feedback.invalid { color: #dc3545; }
+</style>
+
 <h2>Create Patient</h2>
 <hr />
 
 <div class="row">
     <div class="col-md-6">
-        <form asp-action="Create" method="post">
+        <form asp-action="Create" method="post" id="patientForm">
             <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
 
             <div class="mb-3">
@@ -26,7 +34,8 @@
 
             <div class="mb-3">
                 <label asp-for="EMBG" class="form-label"></label>
-                <input asp-for="EMBG" class="form-control" maxlength="13" />
+                <input asp-for="EMBG" id="embgInput" class="form-control" maxlength="13" autocomplete="off" />
+                <span class="field-feedback" id="embgFeedback"></span>
                 <span asp-validation-for="EMBG" class="text-danger"></span>
             </div>
 
@@ -38,7 +47,8 @@
 
             <div class="mb-3">
                 <label asp-for="Email" class="form-label"></label>
-                <input asp-for="Email" class="form-control" type="email" />
+                <input asp-for="Email" id="emailInput" class="form-control" type="email" autocomplete="off" />
+                <span class="field-feedback" id="emailFeedback"></span>
                 <span asp-validation-for="Email" class="text-danger"></span>
             </div>
 
@@ -47,3 +57,70 @@
         </form>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        function showValid(inputEl, feedbackEl, message) {
+            inputEl.removeClass('field-invalid').addClass('field-valid');
+            feedbackEl.removeClass('invalid').addClass('valid')
+                .html('<i class="bi bi-check-circle-fill"></i> ' + message).show();
+        }
+
+        function showInvalid(inputEl, feedbackEl, message) {
+            inputEl.removeClass('field-valid').addClass('field-invalid');
+            feedbackEl.removeClass('valid').addClass('invalid')
+                .html('<i class="bi bi-x-circle-fill"></i> ' + message).show();
+        }
+
+        function clearFeedback(inputEl, feedbackEl) {
+            inputEl.removeClass('field-valid field-invalid');
+            feedbackEl.hide();
+        }
+
+        var embgInput = $('#embgInput');
+        var embgFeedback = $('#embgFeedback');
+        var embgTimer = null;
+
+        embgInput.on('input', function () {
+            var value = $(this).val();
+            clearTimeout(embgTimer);
+
+            if (value.length !== 13 || !/^\d{13}$/.test(value)) {
+                clearFeedback(embgInput, embgFeedback);
+                if (value.length > 0) {
+                    showInvalid(embgInput, embgFeedback, 'EMBG must be exactly 13 digits.');
+                }
+                return;
+            }
+
+            embgTimer = setTimeout(function () {
+                $.get('@Url.Action("CheckEmbg", "Patients")', { embg: value }, function (response) {
+                    if (response.exists) {
+                        showInvalid(embgInput, embgFeedback, 'This EMBG is already registered.');
+                    } else {
+                        showValid(embgInput, embgFeedback, 'EMBG is available.');
+                    }
+                });
+            }, 400);
+        });
+
+        var emailInput = $('#emailInput');
+        var emailFeedback = $('#emailFeedback');
+        var emailRegex = /^[^\s@@]+@@[^\s@@]+\.[^\s@@]+$/;
+
+        emailInput.on('input', function () {
+            var value = $(this).val();
+
+            if (value.length === 0) {
+                clearFeedback(emailInput, emailFeedback);
+                return;
+            }
+
+            if (emailRegex.test(value)) {
+                showValid(emailInput, emailFeedback, 'Valid email format.');
+            } else {
+                showInvalid(emailInput, emailFeedback, 'Invalid email format.');
+            }
+        });
+    </script>
+}

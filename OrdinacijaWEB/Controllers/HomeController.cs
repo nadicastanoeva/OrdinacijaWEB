@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using OrdinacijaWEB.Models;
 using System.Diagnostics;
@@ -14,6 +15,17 @@ namespace OrdinacijaWEB.Controllers
         }
 
         public IActionResult Index()
+        {
+            if (User.Identity != null && User.Identity.IsAuthenticated && User.IsInRole("Administrator"))
+            {
+                return RedirectToAction(nameof(AdminDashboard));
+            }
+
+            return View();
+        }
+
+        [Authorize(Roles = "Administrator")]
+        public IActionResult AdminDashboard()
         {
             return View();
         }

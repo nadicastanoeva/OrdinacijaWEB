@@ -34,7 +34,7 @@ namespace OrdinacijaWEB.Controllers
                     await _appointmentRepository.CreatePatientAsync(patient);
 
                     TempData["SuccessMessage"] = "Patient successfully created and saved to the database!";
-                    return RedirectToAction("Privacy", "Home");
+                    return RedirectToAction("AdminDashboard", "Home");
                 }
                 catch (Exception ex)
                 {

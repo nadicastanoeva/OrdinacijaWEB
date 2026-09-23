@@ -9,6 +9,11 @@
         display: none;
     }
 
+    @@page {
+        size: landscape;
+        margin: 10mm;
+    }
+
     @@media print {
         body * {
             visibility: hidden !important;
@@ -24,35 +29,54 @@
             top: 0;
             left: 0;
             width: 100%;
-            padding: 10px;
+            padding: 0;
         }
 
         #printArea .print-header {
             text-align: center;
-            margin-bottom: 20px;
+            margin-bottom: 12px;
             border-bottom: 2px solid #000;
-            padding-bottom: 10px;
+            padding-bottom: 8px;
+        }
+
+        #printArea .print-header h2 {
+            font-size: 16pt;
+            margin: 0;
+        }
+
+        #printArea .print-header h4,
+        #printArea .print-header p {
+            font-size: 9pt;
+            margin: 2px 0 0 0;
         }
 
         #printArea table {
             width: 100%;
+            table-layout: fixed;
             border-collapse: collapse;
-            margin-top: 10px;
+            margin-top: 8px;
+            font-size: 9pt;
         }
 
         #printArea table th,
         #printArea table td {
             border: 1px solid #444;
-            padding: 8px 10px;
+            padding: 4px 6px;
             text-align: left;
             color: #000;
             background: transparent;
             -webkit-print-color-adjust: exact;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
         }
 
         #printArea table th {
             background-color: #f2f2f2 !important;
             font-weight: bold;
+        }
+
+        #printArea table tr {
+            page-break-inside: avoid;
         }
     }
 </style>
@@ -232,7 +256,7 @@
 
 @section Scripts {
     <script>
-        var currentDoctorName = '@(User.Identity != null && User.Identity.IsAuthenticated ? User.Identity.Name : "")';
+        var currentDoctorName = '@(User.IsInRole("Doctor") && User.Identity != null && User.Identity.IsAuthenticated ? User.Identity.Name : "")';
 
         function loadAppointments(callback) {
             var formData = $('#filterForm').serialize();
@@ -301,6 +325,15 @@
                         cells[cells.length - 1].remove();
                     }
                 });
+
+                var rowCount = clone.querySelectorAll('tbody tr').length;
+                var fontSize = 9;
+                if (rowCount > 15) fontSize = 8;
+                if (rowCount > 25) fontSize = 7;
+                if (rowCount > 35) fontSize = 6;
+                if (rowCount > 45) fontSize = 5;
+                clone.style.fontSize = fontSize + 'pt';
+
                 html += clone.outerHTML;
             } else {
                 html += '<p>No appointments found.</p>';

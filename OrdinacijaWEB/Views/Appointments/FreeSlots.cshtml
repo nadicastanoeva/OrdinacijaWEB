@@ -73,12 +73,14 @@
             $('#dateInput').val(today);
         });
 
+   
         $('#searchBtn').on('click', function () {
-            var doctorId = $('#doctorSelect').val();
+            var doctorId = $('#doctorSelect').val() || 0;
+            var specialty = $('#specialtySelect').val();
             var date = $('#dateInput').val();
 
-            if (!doctorId || !date) {
-                alert('Please select both a doctor and a date.');
+            if (!date) {
+                alert('Please select a date.');
                 return;
             }
 
@@ -91,23 +93,25 @@
                 </div>
             `);
 
-            $.get('@Url.Action("GetFreeSlots", "Appointments")', { doctorId: doctorId, date: date }, function (slots) {
+            $.get('@Url.Action("GetFreeSlots", "Appointments")', { doctorId: doctorId, date: date, specialty: specialty }, function (slots) {
                 var html = '';
                 if (!slots || slots.length === 0) {
                     html = `
                         <div class="text-center py-5 text-muted">
                             <i class="bi bi-calendar-x fs-1 text-danger opacity-75 d-block mb-2"></i>
                             <h6 class="fw-semibold text-dark">No Available Slots Found</h6>
-                            <p class="small text-muted mb-0">There are no open time slots for the selected doctor on this date.</p>
+                            <p class="small text-muted mb-0">There are no open time slots for the selected criteria on this date.</p>
                         </div>
                     `;
                 } else {
                     slots.forEach(function (slot) {
                         html += `
-                            <div class="col-6 col-sm-4 col-md-3 col-lg-2">
-                                <div class="p-3 text-center rounded-3 bg-success bg-opacity-10 border border-success border-opacity-25 shadow-sm">
+                            <div class="col-6 col-sm-4 col-md-3">
+                                <div class="p-3 text-center rounded-3 bg-success bg-opacity-10 border border-success border-opacity-25 shadow-sm h-100">
                                     <i class="bi bi-clock me-1 text-success"></i>
-                                    <span class="fw-bold text-success fs-6">${slot}</span>
+                                    <span class="fw-bold text-success fs-6">${slot.time}</span>
+                                    <div class="small text-dark fw-semibold mt-1">Dr. ${slot.doctorName}</div>
+                                    <div class="small text-muted">${slot.specialty}</div>
                                 </div>
                             </div>
                         `;
@@ -122,5 +126,6 @@
                 `);
             });
         });
+       
     </script>
 }

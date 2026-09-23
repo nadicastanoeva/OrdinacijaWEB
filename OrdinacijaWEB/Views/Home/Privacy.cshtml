@@ -1,83 +1,39 @@
 ﻿@{
-    ViewData["Title"] = "Admin Dashboard";
+    ViewData["Title"] = "Privacy Policy";
 }
 
 <div class="container py-5">
-    <!-- Горно заглавие со добредојде -->
-    <div class="row mb-4 align-items-center">
-        <div class="col">
-            <h1 class="fw-bold text-dark mb-1">
-                <i class="bi bi-speedometer2 text-primary me-2"></i>Admin Dashboard
-            </h1>
-            <p class="text-muted mb-0">Manage your clinic system, patients, and appointments from a single place.</p>
-        </div>
-        <div class="col-auto">
-            <span class="badge bg-success px-3 py-2 fs-6 rounded-pill">
-                <i class="bi bi-person-badge me-1"></i> @User.Identity?.Name (Administrator)
-            </span>
-        </div>
-    </div>
+    <h1 class="fw-bold text-primary mb-1">
+        <i class="bi bi-shield-lock-fill me-2"></i>Privacy Policy
+    </h1>
+    <p class="text-muted mb-4">Last updated: 2026</p>
 
-    <!-- Главни акциони картички -->
-    <div class="row g-4">
+    <div class="card border-0 shadow-sm rounded-4 p-4">
+        <div class="card-body">
+            <h5 class="fw-bold">Data We Collect</h5>
+            <p class="text-muted">
+                OrdinacijaWEB stores the personal and medical data patients and staff provide while using the
+                clinic system — names, contact details, EMBG, appointment history, and medical records — solely
+                for the purpose of managing clinic operations.
+            </p>
 
-        <!-- Картичка за Пациенти -->
-        <div class="col-md-6 col-lg-4">
-            <div class="card border-0 shadow-sm rounded-4 h-100 p-3">
-                <div class="card-body text-center d-flex flex-column justify-content-between">
-                    <div>
-                        <div class="bg-primary bg-opacity-15 text-primary rounded-circle d-inline-flex p-3 mb-3" style="width: 60px; height: 60px; align-items: center; justify-content: center;">
-                            <i class="bi bi-person-plus fs-4 text-primary"></i>
-                        </div>
-                        <h4 class="fw-bold mb-2">Patients Management</h4>
-                        <p class="text-muted small mb-4">Add new patients to the database or view existing medical records.</p>
-                    </div>
-                    <div class="d-grid">
-                        <a asp-controller="Admin" asp-action="CreatePatient" class="btn btn-primary rounded-pill py-2 fw-semibold">
-                            Add New Patient
-                        </a>
-                    </div>
-                </div>
-            </div>
+            <h5 class="fw-bold mt-4">How We Use Your Data</h5>
+            <p class="text-muted">
+                Data is used to schedule appointments, maintain medical records, and allow doctors and
+                administrators to provide care. We do not sell or share this information with third parties
+                outside the clinic.
+            </p>
+
+            <h5 class="fw-bold mt-4">Data Security</h5>
+            <p class="text-muted">
+                Access to patient and medical data is restricted by role (Administrator, Doctor, Patient) and
+                protected by authentication. All data is stored in the clinic's secured database.
+            </p>
+
+            <h5 class="fw-bold mt-4">Contact</h5>
+            <p class="text-muted mb-0">
+                For questions about this policy or your data, please contact the clinic administrator.
+            </p>
         </div>
-
-        <!-- Картичка за Термини / Appointments (можеш да ја додаваш понатаму) -->
-        <div class="col-md-6 col-lg-4">
-            <div class="card border-0 shadow-sm rounded-4 h-100 p-3">
-                <div class="card-body text-center d-flex flex-column justify-content-between">
-                    <div>
-                        <div class="bg-success bg-opacity-15 text-success rounded-circle d-inline-flex p-3 mb-3" style="width: 60px; height: 60px; align-items: center; justify-content: center;">
-                            <i class="bi bi-calendar-check fs-4 text-success"></i>
-                        </div>
-                        <h4 class="fw-bold mb-2">Appointments</h4>
-                        <p class="text-muted small mb-4">View, filter, and schedule clinic appointments for doctors.</p>
-                    </div>
-                    <div class="d-grid">
-                        <a asp-controller="Appointments" asp-action="Index" class="btn btn-outline-success rounded-pill py-2 fw-semibold">
-                            View Appointments
-                        </a>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Системот е активен (Инфо картичка) -->
-        <div class="col-md-6 col-lg-4">
-            <div class="card border-0 shadow-sm rounded-4 h-100 p-3 bg-light">
-                <div class="card-body text-center d-flex flex-column justify-content-between">
-                    <div>
-                        <div class="bg-secondary bg-opacity-15 text-secondary rounded-circle d-inline-flex p-3 mb-3" style="width: 60px; height: 60px; align-items: center; justify-content: center;">
-                            <i class="bi bi-shield-check fs-4 text-secondary"></i>
-                        </div>
-                        <h4 class="fw-bold mb-2">System Status</h4>
-                        <p class="text-muted small mb-4">Firebird Database connected successfully. API running on port 5110.</p>
-                    </div>
-                    <div>
-                        <span class="badge bg-secondary text-white px-3 py-2 rounded-pill">Online & Secure</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-
     </div>
 </div>

@@ -7,13 +7,17 @@ using OrdinacijaWEB.Utils;
 
 namespace OrdinacijaWEB.Controllers
 {
+    [Authorize]
     public class AppointmentsController : Controller
     {
         private readonly IAppointmentRepository _repository;
+        private readonly IDoctorWorkingHoursRepository _workingHoursRepository;
 
-        public AppointmentsController(IAppointmentRepository repository)
+        public AppointmentsController(IAppointmentRepository repository,
+            IDoctorWorkingHoursRepository workingHoursRepository)
         {
             _repository = repository;
+            _workingHoursRepository = workingHoursRepository;
         }
 
         public async Task<IActionResult> Index()
@@ -109,6 +113,24 @@ namespace OrdinacijaWEB.Controllers
 
             model.AppointmentDate = model.AppointmentDate.Date;
 
+            if (model.AppointmentDate < DateTime.Today ||
+                (model.AppointmentDate == DateTime.Today && model.AppointmentTime < DateTime.Now.TimeOfDay))
+            {
+                ModelState.AddModelError(nameof(model.AppointmentDate), "Appointment cannot be scheduled in the past.");
+                await PopulateDropdownsAsync(model.PatientId, model.DoctorId);
+                return View(model);
+            }
+
+            var occupiedTimes = await _repository.GetOccupiedSlotsAsync(model.DoctorId, model.AppointmentDate) ?? new List<string>();
+            var requestedTime = model.AppointmentTime.ToString(@"hh\:mm");
+
+            if (occupiedTimes.Contains(requestedTime))
+            {
+                ModelState.AddModelError(nameof(model.AppointmentTime), "This doctor already has an appointment at this time.");
+                await PopulateDropdownsAsync(model.PatientId, model.DoctorId);
+                return View(model);
+            }
+
             bool success = await _repository.CreateAsync(model);
             if (success)
             {
@@ -119,6 +141,24 @@ namespace OrdinacijaWEB.Controllers
             await PopulateDropdownsAsync(model.PatientId, model.DoctorId);
 
             return View(model);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Details(int id)
+        {
+            if (id <= 0)
+            {
+                return RedirectToAction(nameof(Index));
+            }
+
+            var appointment = await _repository.GetByIdAsync(id);
+            if (appointment == null)
+            {
+                return NotFound();
+            }
+
+            appointment.Id = id;
+            return View(appointment);
         }
 
         [HttpGet]
@@ -158,6 +198,33 @@ namespace OrdinacijaWEB.Controllers
             }
 
             model.AppointmentDate = model.AppointmentDate.Date;
+
+            if (model.AppointmentDate < DateTime.Today ||
+                (model.AppointmentDate == DateTime.Today && model.AppointmentTime < DateTime.Now.TimeOfDay))
+            {
+                ModelState.AddModelError(nameof(model.AppointmentDate), "Appointment cannot be scheduled in the past.");
+                await PopulateDropdownsAsync(model.PatientId, model.DoctorId);
+                return View(model);
+            }
+
+            var original = await _repository.GetByIdAsync(id);
+            bool timeUnchanged = original != null
+                && original.DoctorId == model.DoctorId
+                && original.AppointmentDate.Date == model.AppointmentDate.Date
+                && original.AppointmentTime == model.AppointmentTime;
+
+            if (!timeUnchanged)
+            {
+                var occupiedTimes = await _repository.GetOccupiedSlotsAsync(model.DoctorId, model.AppointmentDate) ?? new List<string>();
+                var requestedTime = model.AppointmentTime.ToString(@"hh\:mm");
+
+                if (occupiedTimes.Contains(requestedTime))
+                {
+                    ModelState.AddModelError(nameof(model.AppointmentTime), "This doctor already has an appointment at this time.");
+                    await PopulateDropdownsAsync(model.PatientId, model.DoctorId);
+                    return View(model);
+                }
+            }
 
             bool success = await _repository.UpdateAsync(model);
             if (success)
@@ -213,9 +280,21 @@ namespace OrdinacijaWEB.Controllers
             var workDaysRaw = string.IsNullOrWhiteSpace(doctor?.WorkDays) ? "1,2,3,4,5" : doctor.WorkDays;
             var workDays = workDaysRaw.Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet();
 
-            // ISO: Monday=1 ... Sunday=7
             int isoDay = ((int)date.DayOfWeek == 0) ? 7 : (int)date.DayOfWeek;
             return workDays.Contains(isoDay.ToString());
+        }
+
+        private async Task<(bool isDayOff, TimeSpan? startTime, TimeSpan? endTime)> GetExceptionForDateAsync(int doctorId, DateTime date)
+        {
+            var exceptions = await _workingHoursRepository.GetByDoctorAndRangeAsync(doctorId, date.Date, date.Date);
+            var exception = exceptions?.FirstOrDefault(e => e.WorkDate.Date == date.Date);
+
+            if (exception == null)
+            {
+                return (false, null, null);
+            }
+
+            return (exception.IsDayOff, exception.StartTime, exception.EndTime);
         }
 
         [HttpGet]
@@ -224,7 +303,14 @@ namespace OrdinacijaWEB.Controllers
             var doctors = await _repository.GetDoctorsAsync();
             var doctor = doctors?.FirstOrDefault(d => d.Id == doctorId);
 
-            if (!IsWorkingDay(doctor, date))
+            var (isDayOff, exceptionStart, exceptionEnd) = await GetExceptionForDateAsync(doctorId, date);
+
+            if (isDayOff)
+            {
+                return Json(new List<object>());
+            }
+
+            if (exceptionStart == null && !IsWorkingDay(doctor, date))
             {
                 return Json(new List<object>());
             }
@@ -232,19 +318,22 @@ namespace OrdinacijaWEB.Controllers
             var occupiedTimes = await _repository.GetOccupiedSlotsAsync(doctorId, date) ?? new List<string>();
 
             var allSlots = new List<object>();
-            var startTime = doctor?.WorkStartTime ?? new TimeSpan(8, 0, 0);
-            var endTime = doctor?.WorkEndTime ?? new TimeSpan(16, 30, 0);
+            var startTime = exceptionStart ?? doctor?.WorkStartTime ?? new TimeSpan(8, 0, 0);
+            var endTime = exceptionEnd ?? doctor?.WorkEndTime ?? new TimeSpan(16, 30, 0);
             var interval = TimeSpan.FromMinutes(30);
+            bool isToday = date.Date == DateTime.Today;
+            var now = DateTime.Now.TimeOfDay;
 
             for (var time = startTime; time <= endTime; time = time.Add(interval))
             {
                 string formattedTime = time.ToString(@"hh\:mm");
                 bool isOccupied = occupiedTimes.Contains(formattedTime);
+                bool isPast = isToday && time < now;
 
                 allSlots.Add(new
                 {
                     time = formattedTime,
-                    isAvailable = !isOccupied
+                    isAvailable = !isOccupied && !isPast
                 });
             }
 
@@ -325,33 +414,73 @@ namespace OrdinacijaWEB.Controllers
 
         [Authorize]
         [HttpGet]
-        public async Task<IActionResult> GetFreeSlots(int doctorId, DateTime date)
+        public async Task<IActionResult> GetFreeSlots(int doctorId, DateTime date, string? specialty = null)
         {
-            var doctors = await _repository.GetDoctorsAsync();
-            var doctor = doctors?.FirstOrDefault(d => d.Id == doctorId);
+            var doctors = await _repository.GetDoctorsAsync() ?? new List<Doctor>();
 
-            if (!IsWorkingDay(doctor, date))
+            IEnumerable<Doctor> doctorsToSearch = doctors;
+
+            if (doctorId > 0)
             {
-                return Json(new List<string>());
+                doctorsToSearch = doctorsToSearch.Where(d => d.Id == doctorId);
             }
 
-            var occupiedTimes = await _repository.GetOccupiedSlotsAsync(doctorId, date) ?? new List<string>();
-
-            var startTime = doctor?.WorkStartTime ?? new TimeSpan(8, 0, 0);
-            var endTime = doctor?.WorkEndTime ?? new TimeSpan(16, 0, 0);
-            var interval = TimeSpan.FromMinutes(30);
-
-            var freeSlots = new List<string>();
-            for (var time = startTime; time < endTime; time = time.Add(interval))
+            if (!string.IsNullOrWhiteSpace(specialty))
             {
-                string formattedTime = time.ToString(@"hh\:mm");
-                if (!occupiedTimes.Contains(formattedTime))
+                doctorsToSearch = doctorsToSearch.Where(d => string.Equals(d.Specialty, specialty, StringComparison.OrdinalIgnoreCase));
+            }
+
+            doctorsToSearch = doctorsToSearch.ToList();
+
+            var interval = TimeSpan.FromMinutes(30);
+            bool isToday = date.Date == DateTime.Today;
+            var now = DateTime.Now.TimeOfDay;
+
+            var results = new List<object>();
+
+            foreach (var doctor in doctorsToSearch)
+            {
+                var (isDayOff, exceptionStart, exceptionEnd) = await GetExceptionForDateAsync(doctor.Id, date);
+
+                if (isDayOff)
                 {
-                    freeSlots.Add(formattedTime);
+                    continue;
+                }
+
+                if (exceptionStart == null && !IsWorkingDay(doctor, date))
+                {
+                    continue;
+                }
+
+                var occupiedTimes = await _repository.GetOccupiedSlotsAsync(doctor.Id, date) ?? new List<string>();
+
+                var startTime = exceptionStart ?? doctor.WorkStartTime;
+                var endTime = exceptionEnd ?? doctor.WorkEndTime;
+
+                for (var time = startTime; time < endTime; time = time.Add(interval))
+                {
+                    string formattedTime = time.ToString(@"hh\:mm");
+                    bool isPast = isToday && time < now;
+
+                    if (!occupiedTimes.Contains(formattedTime) && !isPast)
+                    {
+                        results.Add(new
+                        {
+                            time = formattedTime,
+                            doctorId = doctor.Id,
+                            doctorName = $"{doctor.FirstName} {doctor.LastName}".Trim(),
+                            specialty = doctor.Specialty
+                        });
+                    }
                 }
             }
 
-            return Json(freeSlots);
+            var ordered = results
+                .OrderBy(r => ((dynamic)r).time)
+                .ThenBy(r => ((dynamic)r).doctorName)
+                .ToList();
+
+            return Json(ordered);
         }
 
         private async Task PopulateDropdownsAsync(int selectedPatientId = 0, int selectedDoctorId = 0)

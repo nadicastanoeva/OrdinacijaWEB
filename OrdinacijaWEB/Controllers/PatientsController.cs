@@ -57,6 +57,12 @@ namespace OrdinacijaWEB.Controllers
             var response = await _httpClient.PostAsJsonAsync("api/patients", patient);
             if (response.IsSuccessStatusCode) return RedirectToAction(nameof(Index));
 
+            if (response.StatusCode == System.Net.HttpStatusCode.BadRequest)
+            {
+                ModelState.AddModelError(nameof(Patient.EMBG), "A patient with this EMBG already exists.");
+                return View(patient);
+            }
+
             ModelState.AddModelError(string.Empty, "Error adding patient.");
             return View(patient);
         }
@@ -92,6 +98,14 @@ namespace OrdinacijaWEB.Controllers
         {
             await _httpClient.DeleteAsync($"api/patients/{id}");
             return RedirectToAction(nameof(Index));
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> CheckEmbg(string embg, int? excludeId)
+        {
+            var url = $"api/patients/check-embg?embg={Uri.EscapeDataString(embg)}" + (excludeId.HasValue ? $"&excludeId={excludeId}" : "");
+            var response = await _httpClient.GetFromJsonAsync<Dictionary<string, bool>>(url);
+            return Json(new { exists = response != null && response["exists"] });
         }
     }
 }

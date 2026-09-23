@@ -1,10 +1,13 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using System.Net.Http.Json;
 using OrdinacijaWEB.Models;
 using OrdinacijaWEB.Repositories;
 
 namespace OrdinacijaWEB.Controllers
 {
+    
+    [Authorize]
     public class MedicalRecordController : Controller
     {
         private readonly IMedicalRecordRepository _medicalRecordRepository;
@@ -21,6 +24,7 @@ namespace OrdinacijaWEB.Controllers
             _httpClient = httpClientFactory.CreateClient("OrdinacijaAPI");
         }
 
+        [Authorize(Roles = "Doctor,Administrator")]
         [HttpGet]
         public async Task<IActionResult> Create(int appointmentId)
         {
@@ -43,6 +47,7 @@ namespace OrdinacijaWEB.Controllers
             return View(model);
         }
 
+        [Authorize(Roles = "Doctor,Administrator")]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(MedicalRecordViewModel model)
@@ -68,15 +73,15 @@ namespace OrdinacijaWEB.Controllers
         public async Task<IActionResult> Details(int id)
         {
             var record = await _httpClient.GetFromJsonAsync<MedicalRecordViewModel>($"api/MedicalRecord/{id}");
-            if (record == null) 
+            if (record == null)
                 return NotFound();
 
             var patient = await _httpClient.GetFromJsonAsync<Patient>($"api/patients/{record.PatientId}");
             var doctor = await _httpClient.GetFromJsonAsync<Doctor>($"api/doctors/{record.DoctorId}");
 
-            if (patient != null) 
+            if (patient != null)
                 record.PatientName = $"{patient.FirstName} {patient.LastName}";
-            if (doctor != null) 
+            if (doctor != null)
                 record.DoctorName = $"{doctor.FirstName} {doctor.LastName}";
 
             return View(record);

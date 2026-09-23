@@ -1,0 +1,84 @@
+﻿@model OrdinacijaWEB.Models.Doctor
+
+@{
+    ViewData["Title"] = "Edit Doctor";
+}
+
+<div class="container-fluid py-3">
+    <div class="mb-4">
+        <h2 class="h3 fw-bold text-primary mb-1">
+            <i class="bi bi-pencil-square me-2"></i>Edit Doctor
+        </h2>
+        <p class="text-muted small mb-0">Update doctor information</p>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-body p-4">
+                    <form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+                        <input type="hidden" asp-for="Id" />
+                        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label asp-for="FirstName" class="form-label fw-semibold small text-secondary"></label>
+                                <input asp-for="FirstName" class="form-control shadow-sm" />
+                                <span asp-validation-for="FirstName" class="text-danger small"></span>
+                            </div>
+                            <div class="col-md-6">
+                                <label asp-for="LastName" class="form-label fw-semibold small text-secondary"></label>
+                                <input asp-for="LastName" class="form-control shadow-sm" />
+                                <span asp-validation-for="LastName" class="text-danger small"></span>
+                            </div>
+                            <div class="col-md-6">
+                                <label asp-for="Specialty" class="form-label fw-semibold small text-secondary"></label>
+                                <input asp-for="Specialty" class="form-control shadow-sm" />
+                                <span asp-validation-for="Specialty" class="text-danger small"></span>
+                            </div>
+                            <div class="col-md-6">
+                                <label asp-for="Phone" class="form-label fw-semibold small text-secondary"></label>
+                                <input asp-for="Phone" class="form-control shadow-sm" />
+                                <span asp-validation-for="Phone" class="text-danger small"></span>
+                            </div>
+                            <div class="col-md-6">
+                                <label asp-for="WorkStartTime" class="form-label fw-semibold small text-secondary"></label>
+                                <input asp-for="WorkStartTime" class="form-control shadow-sm" />
+                                <span asp-validation-for="WorkStartTime" class="text-danger small"></span>
+                            </div>
+                            <div class="col-md-6">
+                                <label asp-for="WorkEndTime" class="form-label fw-semibold small text-secondary"></label>
+                                <input asp-for="WorkEndTime" class="form-control shadow-sm" />
+                                <span asp-validation-for="WorkEndTime" class="text-danger small"></span>
+                            </div>
+                            <div class="col-md-6">
+                                <label asp-for="WorkDays" class="form-label fw-semibold small text-secondary"></label>
+                                <input asp-for="WorkDays" class="form-control shadow-sm" placeholder="e.g. 1,2,3,4,5" />
+                                <div class="form-text">1=Monday … 7=Sunday, comma separated</div>
+                            </div>
+                            <div class="col-md-6 d-flex align-items-center">
+                                <div class="form-check form-switch mt-4">
+                                    <input asp-for="IsActive" class="form-check-input" />
+                                    <label asp-for="IsActive" class="form-check-label fw-semibold"></label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 d-flex gap-2">
+                            <button type="submit" class="btn btn-primary fw-semibold px-4">
+                                <i class="bi bi-check-circle me-1"></i> Save Changes
+                            </button>
+                            <a asp-action="Index" class="btn btn-outline-secondary fw-semibold px-4">
+                                <i class="bi bi-arrow-left me-1"></i> Back to List
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+}
