@@ -22,34 +22,32 @@
 
             <div class="mb-3">
                 <label asp-for="FirstName" class="form-label"></label>
-                <input asp-for="FirstName" class="form-control" />
-                <span asp-validation-for="FirstName" class="text-danger"></span>
+                <input asp-for="FirstName" id="firstNameInput" class="form-control" autocomplete="off" />
+                <span class="field-feedback" id="firstNameFeedback"></span>
             </div>
 
             <div class="mb-3">
                 <label asp-for="LastName" class="form-label"></label>
-                <input asp-for="LastName" class="form-control" />
-                <span asp-validation-for="LastName" class="text-danger"></span>
+                <input asp-for="LastName" id="lastNameInput" class="form-control" autocomplete="off" />
+                <span class="field-feedback" id="lastNameFeedback"></span>
             </div>
 
             <div class="mb-3">
                 <label asp-for="EMBG" class="form-label"></label>
                 <input asp-for="EMBG" id="embgInput" class="form-control" maxlength="13" autocomplete="off" />
                 <span class="field-feedback" id="embgFeedback"></span>
-                <span asp-validation-for="EMBG" class="text-danger"></span>
             </div>
 
             <div class="mb-3">
                 <label asp-for="Phone" class="form-label"></label>
-                <input asp-for="Phone" class="form-control" />
-                <span asp-validation-for="Phone" class="text-danger"></span>
+                <input asp-for="Phone" id="phoneInput" class="form-control" autocomplete="off" />
+                <span class="field-feedback" id="phoneFeedback"></span>
             </div>
 
             <div class="mb-3">
                 <label asp-for="Email" class="form-label"></label>
                 <input asp-for="Email" id="emailInput" class="form-control" type="email" autocomplete="off" />
                 <span class="field-feedback" id="emailFeedback"></span>
-                <span asp-validation-for="Email" class="text-danger"></span>
             </div>
 
             <button type="submit" class="btn btn-primary">Save</button>
@@ -77,6 +75,32 @@
             feedbackEl.hide();
         }
 
+        var nameRegex = /^[A-Za-zА-Яа-яЀ-ӿ\s'-]{2,50}$/;
+
+        var firstNameInput = $('#firstNameInput');
+        var firstNameFeedback = $('#firstNameFeedback');
+        firstNameInput.on('input', function () {
+            var value = $(this).val();
+            if (value.length === 0) { clearFeedback(firstNameInput, firstNameFeedback); return; }
+            if (nameRegex.test(value)) {
+                showValid(firstNameInput, firstNameFeedback, 'Looks good.');
+            } else {
+                showInvalid(firstNameInput, firstNameFeedback, 'First name must contain only letters.');
+            }
+        });
+
+        var lastNameInput = $('#lastNameInput');
+        var lastNameFeedback = $('#lastNameFeedback');
+        lastNameInput.on('input', function () {
+            var value = $(this).val();
+            if (value.length === 0) { clearFeedback(lastNameInput, lastNameFeedback); return; }
+            if (nameRegex.test(value)) {
+                showValid(lastNameInput, lastNameFeedback, 'Looks good.');
+            } else {
+                showInvalid(lastNameInput, lastNameFeedback, 'Last name must contain only letters.');
+            }
+        });
+
         var embgInput = $('#embgInput');
         var embgFeedback = $('#embgFeedback');
         var embgTimer = null;
@@ -102,6 +126,20 @@
                     }
                 });
             }, 400);
+        });
+
+        var phoneInput = $('#phoneInput');
+        var phoneFeedback = $('#phoneFeedback');
+        var phoneRegex = /^0\d{7,8}$/;
+
+        phoneInput.on('input', function () {
+            var value = $(this).val();
+            if (value.length === 0) { clearFeedback(phoneInput, phoneFeedback); return; }
+            if (phoneRegex.test(value)) {
+                showValid(phoneInput, phoneFeedback, 'Valid phone number.');
+            } else {
+                showInvalid(phoneInput, phoneFeedback, 'Must start with 0 and contain 8-9 digits.');
+            }
         });
 
         var emailInput = $('#emailInput');

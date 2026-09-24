@@ -75,6 +75,11 @@ namespace OrdinacijaWEB.Repositories
                     query = query.Where(a => a.DoctorId == filter.DoctorId.Value);
                 }
 
+                if (filter.PatientId.HasValue && filter.PatientId.Value > 0)
+                {
+                    query = query.Where(a => a.PatientId == filter.PatientId.Value);
+                }
+
                 if (!string.IsNullOrWhiteSpace(filter.Specialty))
                 {
                     query = query.Where(a => a.Specialty != null &&

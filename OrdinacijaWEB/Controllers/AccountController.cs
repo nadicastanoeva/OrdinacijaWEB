@@ -27,7 +27,6 @@ namespace OrdinacijaWEB.Controllers
             if (!ModelState.IsValid)
                 return View(model);
 
-            // Send login request to OrdinacijaAPI
             var response = await _httpClient.PostAsJsonAsync("api/auth/login", new
             {
                 model.Username,
@@ -47,6 +46,12 @@ namespace OrdinacijaWEB.Controllers
                         new Claim("UserId", user.Id.ToString())
                     };
 
+                    if (user.PatientId.HasValue)
+                        claims.Add(new Claim("PatientId", user.PatientId.Value.ToString()));
+
+                    if (user.DoctorId.HasValue)
+                        claims.Add(new Claim("DoctorId", user.DoctorId.Value.ToString()));
+
                     var claimsIdentity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
                     await HttpContext.SignInAsync(
                         CookieAuthenticationDefaults.AuthenticationScheme,
@@ -57,6 +62,50 @@ namespace OrdinacijaWEB.Controllers
             }
 
             ModelState.AddModelError(string.Empty, "Invalid username or password.");
+            return View(model);
+        }
+
+        [HttpGet]
+        public IActionResult Register()
+        {
+            return View();
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> Register(PatientRegisterViewModel model)
+        {
+            if (!ModelState.IsValid)
+                return View(model);
+
+            var response = await _httpClient.PostAsJsonAsync("api/auth/register/patient", new
+            {
+                model.FirstName,
+                model.LastName,
+                model.Embg,
+                model.Phone,
+                model.Email,
+                model.Password
+            });
+
+            if (response.IsSuccessStatusCode)
+            {
+                var result = await response.Content.ReadFromJsonAsync<UserApiResponse>();
+                TempData["RegisteredUsername"] = result?.Username;
+                return RedirectToAction("Login");
+            }
+
+            string serverMessage;
+            try
+            {
+                var errorObj = await response.Content.ReadFromJsonAsync<Dictionary<string, string>>();
+                serverMessage = errorObj != null && errorObj.ContainsKey("message") ? errorObj["message"] : "Registration failed. Please check your details and try again.";
+            }
+            catch
+            {
+                serverMessage = "Registration failed. Please check your details and try again.";
+            }
+
+            ModelState.AddModelError(string.Empty, serverMessage);
             return View(model);
         }
 

@@ -2,6 +2,8 @@
 
 @{
     ViewData["Title"] = "New Appointment";
+    var self = ViewBag.LockedPatient as OrdinacijaWEB.Models.Patient;
+    var isPatient = self != null;
 }
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" />
@@ -29,17 +31,43 @@
             }
 
             <form asp-action="Create" method="post" id="appointmentForm">
-                <div class="mb-3">
-                    <label asp-for="PatientId" class="form-label fw-semibold">Patient</label>
-                    <select asp-for="PatientId" id="PatientId" class="form-select" required>
-                        <option value="">Search patient by Name or EMBG...</option>
-                        @if (Model != null && Model.PatientId > 0)
-                        {
-                            <option value="@Model.PatientId" selected="selected">@ViewBag.SelectedPatientName</option>
-                        }
-                    </select>
-                    <span asp-validation-for="PatientId" class="text-danger"></span>
-                </div>
+                @if (isPatient)
+                {
+                    <input type="hidden" asp-for="PatientId" value="@ViewBag.LockedPatientId" />
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Patient</label>
+                        <input type="text" class="form-control" value="@self?.FirstName @self?.LastName" readonly />
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-semibold">EMBG</label>
+                            <input type="text" class="form-control" value="@self?.EMBG" readonly />
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-semibold">Phone</label>
+                            <input type="text" class="form-control" value="@self?.Phone" readonly />
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Email</label>
+                        <input type="text" class="form-control" value="@self?.Email" readonly />
+                    </div>
+                }
+                else
+                {
+                    <div class="mb-3">
+                        <label asp-for="PatientId" class="form-label fw-semibold">Patient</label>
+                        <select asp-for="PatientId" id="PatientId" class="form-select" required>
+                            <option value="">Search patient by Name or EMBG...</option>
+                            @if (Model != null && Model.PatientId > 0)
+                            {
+                                <option value="@Model.PatientId" selected="selected">@ViewBag.SelectedPatientName</option>
+                            }
+                        </select>
+                        <span asp-validation-for="PatientId" class="text-danger"></span>
+                    </div>
+                }
 
                 <div class="mb-3">
                     <label asp-for="DoctorId" class="form-label fw-semibold">Doctor</label>
@@ -67,18 +95,24 @@
                     <span asp-validation-for="AppointmentTime" class="text-danger"></span>
                 </div>
 
-                <div class="mb-3">
-                    <label asp-for="Status" class="form-label fw-semibold">Status</label>
-                    <select asp-for="Status" class="form-select">
-                        <option value="Scheduled">Scheduled</option>
-                        <option value="In Progress">In Progress</option>
-                        <option value="Completed">Completed</option>
-                    </select>
-                </div>
+                @if (isPatient)
+                {
+                    <input type="hidden" asp-for="Status" value="Scheduled" />
+                }
+                else
+                {
+                    <div class="mb-3">
+                        <label asp-for="Status" class="form-label fw-semibold">Status</label>
+                        <select asp-for="Status" class="form-select">
+                            <option value="Scheduled">Scheduled</option>
+                            <option value="In Progress">In Progress</option>
+                            <option value="Completed">Completed</option>
+                        </select>
+                    </div>
+                }
 
                 <div class="d-flex justify-content-between mt-4">
-                    <a asp-action="
-" class="btn btn-outline-secondary rounded-pill px-4">Cancel</a>
+                    <a asp-action="Index" class="btn btn-outline-secondary rounded-pill px-4">Cancel</a>
                     <button type="submit" class="btn btn-success rounded-pill px-4">Save Appointment</button>
                 </div>
             </form>
@@ -90,6 +124,7 @@
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
     <script>
         $(document).ready(function () {
+            if ($('#PatientId').is('select')) {
             $('#PatientId').select2({
                 theme: 'bootstrap-5',
                 placeholder: 'Search patient by Name or EMBG...',
@@ -105,9 +140,10 @@
                     processResults: function (data) {
                         return { results: data };
                     },
-                    cache: true
+                       cache: true
                 }
             });
+            }
 
             $('#DoctorId').select2({
                 theme: 'bootstrap-5',
@@ -186,11 +222,12 @@
                             container.append(btn);
                         });
                     },
-                    error: function () {
+                                        error: function () {
                         container.html('<span class="text-danger small">Error loading available slots.</span>');
                     }
                 });
             }
         });
     </script>
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
 }

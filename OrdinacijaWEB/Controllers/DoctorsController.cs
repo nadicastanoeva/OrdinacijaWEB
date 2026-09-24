@@ -40,6 +40,11 @@ namespace OrdinacijaWEB.Controllers
         [Authorize(Roles = "Administrator")]
         public async Task<IActionResult> Create(Doctor doctor)
         {
+            if (doctor.WorkEndTime <= doctor.WorkStartTime)
+            {
+                ModelState.AddModelError(nameof(doctor.WorkEndTime), "Work end time must be after work start time.");
+            }
+
             if (!ModelState.IsValid) return View(doctor);
 
             var response = await _httpClient.PostAsJsonAsync("api/doctors", doctor);
@@ -63,6 +68,11 @@ namespace OrdinacijaWEB.Controllers
         [Authorize(Roles = "Administrator")]
         public async Task<IActionResult> Edit(int id, Doctor doctor)
         {
+            if (doctor.WorkEndTime <= doctor.WorkStartTime)
+            {
+                ModelState.AddModelError(nameof(doctor.WorkEndTime), "Work end time must be after work start time.");
+            }
+
             if (!ModelState.IsValid) return View(doctor);
 
             doctor.Id = id;

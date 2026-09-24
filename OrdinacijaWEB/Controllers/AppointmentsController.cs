@@ -51,6 +51,15 @@ namespace OrdinacijaWEB.Controllers
                         }
                     }
                 }
+
+                if (User.IsInRole("Patient"))
+                {
+                    var patClaim = User.FindFirst("PatientId")?.Value;
+                    if (int.TryParse(patClaim, out int patId))
+                    {
+                        ViewBag.CurrentPatientId = patId;
+                    }
+                }
             }
             catch
             {
@@ -85,6 +94,19 @@ namespace OrdinacijaWEB.Controllers
                     }
                 }
 
+                if (User.IsInRole("Patient"))
+                {
+                    var patClaim = User.FindFirst("PatientId")?.Value;
+                    if (int.TryParse(patClaim, out int patId))
+                    {
+                        filter.PatientId = patId;
+                    }
+                    else
+                    {
+                        return PartialView("_AppointmentsTablePartial", new List<AppointmentViewModel>());
+                    }
+                }
+
                 var appointments = await _repository.GetFilteredAppointmentsAsync(filter);
                 return PartialView("_AppointmentsTablePartial", appointments ?? new List<AppointmentViewModel>());
             }
@@ -98,6 +120,7 @@ namespace OrdinacijaWEB.Controllers
         public async Task<IActionResult> Create()
         {
             await PopulateDropdownsAsync();
+            await LoadLockedPatientAsync();
             return View();
         }
 
@@ -105,9 +128,26 @@ namespace OrdinacijaWEB.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(AppointmentCreateViewModel model)
         {
+            if (User.IsInRole("Patient"))
+            {
+                var patClaim = User.FindFirst("PatientId")?.Value;
+                if (int.TryParse(patClaim, out int patId))
+                {
+                    model.PatientId = patId;
+                }
+                else
+                {
+                    ModelState.AddModelError(string.Empty, "Your account is not linked to a patient record.");
+                    await PopulateDropdownsAsync(0, model.DoctorId);
+                    await LoadLockedPatientAsync();
+                    return View(model);
+                }
+            }
+
             if (!ModelState.IsValid)
             {
                 await PopulateDropdownsAsync(0, model.DoctorId);
+                await LoadLockedPatientAsync();
                 return View(model);
             }
 
@@ -118,6 +158,7 @@ namespace OrdinacijaWEB.Controllers
             {
                 ModelState.AddModelError(nameof(model.AppointmentDate), "Appointment cannot be scheduled in the past.");
                 await PopulateDropdownsAsync(model.PatientId, model.DoctorId);
+                await LoadLockedPatientAsync();
                 return View(model);
             }
 
@@ -128,6 +169,7 @@ namespace OrdinacijaWEB.Controllers
             {
                 ModelState.AddModelError(nameof(model.AppointmentTime), "This doctor already has an appointment at this time.");
                 await PopulateDropdownsAsync(model.PatientId, model.DoctorId);
+                await LoadLockedPatientAsync();
                 return View(model);
             }
 
@@ -140,6 +182,7 @@ namespace OrdinacijaWEB.Controllers
             ModelState.AddModelError("", "Unable to schedule appointment. The doctor or patient may already have an appointment at this time, or an API error occurred.");
             await PopulateDropdownsAsync(model.PatientId, model.DoctorId);
 
+            await LoadLockedPatientAsync();
             return View(model);
         }
 
@@ -162,6 +205,7 @@ namespace OrdinacijaWEB.Controllers
         }
 
         [HttpGet]
+        [Authorize(Roles = "Doctor,Administrator")]
         public async Task<IActionResult> Edit(int id)
         {
             if (id <= 0)
@@ -181,6 +225,7 @@ namespace OrdinacijaWEB.Controllers
         }
 
         [HttpPost]
+        [Authorize(Roles = "Doctor,Administrator")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id, AppointmentViewModel model)
         {
@@ -239,6 +284,7 @@ namespace OrdinacijaWEB.Controllers
         }
 
         [HttpPost]
+        [Authorize(Roles = "Doctor,Administrator")]
         public async Task<IActionResult> Delete(int id)
         {
             bool success = await _repository.DeleteAsync(id);
@@ -481,6 +527,22 @@ namespace OrdinacijaWEB.Controllers
                 .ToList();
 
             return Json(ordered);
+        }
+
+        private async Task LoadLockedPatientAsync()
+        {
+            if (!User.IsInRole("Patient")) return;
+
+            if (int.TryParse(User.FindFirst("PatientId")?.Value, out int patId))
+            {
+                var patients = await _repository.GetPatientsAsync();
+                var self = patients?.FirstOrDefault(p => p.Id == patId);
+                if (self != null)
+                {
+                    ViewBag.LockedPatientId = patId;
+                    ViewBag.LockedPatient = self;
+                }
+            }
         }
 
         private async Task PopulateDropdownsAsync(int selectedPatientId = 0, int selectedDoctorId = 0)

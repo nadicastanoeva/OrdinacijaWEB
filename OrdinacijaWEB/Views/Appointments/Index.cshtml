@@ -15,20 +15,30 @@
     }
 
     @@media print {
-        body * {
-            visibility: hidden !important;
+        html, body {
+            height: auto !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            overflow: visible !important;
         }
 
-        #printArea, #printArea * {
-            visibility: visible !important;
+        /* Take everything except the print area out of the layout (not just hide it) */
+        header, footer, .no-print, .container-fluid {
+            display: none !important;
+        }
+
+        .container, main {
+            margin: 0 !important;
+            padding: 0 !important;
+            max-width: none !important;
+            width: 100% !important;
         }
 
         #printArea {
             display: block !important;
-            position: absolute;
-            top: 0;
-            left: 0;
+            position: static !important;
             width: 100%;
+            margin: 0;
             padding: 0;
         }
 
