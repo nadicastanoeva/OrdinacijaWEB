@@ -1,0 +1,94 @@
+﻿@model List<OrdinacijaWEB.Models.NotificationViewModel>
+
+@{
+    ViewData["Title"] = "Notifications";
+}
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3 class="fw-bold mb-0"><i class="bi bi-bell-fill me-2"></i>Notifications</h3>
+        <form asp-action="MarkAllAsRead" method="post">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-check2-all me-1"></i> Mark all as read
+            </button>
+        </form>
+    </div>
+
+    <form method="get" class="row g-2 mb-4">
+        <div class="col-auto">
+            <select name="typeFilter" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">All types</option>
+                <option value="Info" selected="@(ViewBag.TypeFilter == "Info")">Info</option>
+                <option value="Success" selected="@(ViewBag.TypeFilter == "Success")">Success</option>
+                <option value="Warning" selected="@(ViewBag.TypeFilter == "Warning")">Warning</option>
+                <option value="Error" selected="@(ViewBag.TypeFilter == "Error")">Error</option>
+            </select>
+        </div>
+        <div class="col-auto">
+            <select name="readFilter" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">All</option>
+                <option value="unread" selected="@(ViewBag.ReadFilter == "unread")">Unread</option>
+                <option value="read" selected="@(ViewBag.ReadFilter == "read")">Read</option>
+            </select>
+        </div>
+    </form>
+
+    @if (!Model.Any())
+    {
+        <div class="text-center text-muted py-5">
+            <i class="bi bi-bell-slash" style="font-size: 3rem;"></i>
+            <p class="mt-3">No notifications.</p>
+        </div>
+    }
+    else
+    {
+        <div class="list-group shadow-sm">
+            @foreach (var n in Model)
+            {
+                <div class="list-group-item border-start border-4 @n.BorderClass @(n.IsRead ? "bg-white" : "bg-light") py-3"
+                     data-notification-id="@n.Id">
+                    <div class="d-flex w-100 justify-content-between align-items-start">
+                        <div class="d-flex align-items-start">
+                            <i class="bi @n.IconClass @n.ColorClass fs-4 me-3"></i>
+                            <div>
+                                <h6 class="mb-1 fw-semibold">
+                                    @n.Title
+                                    @if (!n.IsRead)
+                                    {
+                                        <span class="badge bg-primary ms-2">New</span>
+                                    }
+                                </h6>
+                                <p class="mb-1 text-secondary">@n.Message</p>
+                                <small class="text-muted">@n.CreatedAt.ToString("dd.MM.yyyy HH:mm")</small>
+                            </div>
+                        </div>
+                        @if (!n.IsRead)
+                        {
+                            <button class="btn btn-sm btn-outline-secondary mark-read-btn" data-id="@n.Id">
+                                <i class="bi bi-check2"></i> Mark as read
+                            </button>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('.mark-read-btn').forEach(btn => {
+            btn.addEventListener('click', async function () {
+                const id = this.dataset.id;
+                const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+                await fetch('/Notifications/MarkAsRead', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: `id=${id}&__RequestVerificationToken=${encodeURIComponent(token)}`
+                });
+                location.reload();
+            });
+        });
+    </script>
+}

@@ -1,0 +1,129 @@
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using OrdinacijaWEB.Repositories;
+
+namespace OrdinacijaWEB.Controllers
+{
+    [Authorize]
+    public class NotificationsController : Controller
+    {
+        private readonly INotificationRepository _notificationRepository;
+
+        public NotificationsController(INotificationRepository notificationRepository)
+        {
+            _notificationRepository = notificationRepository;
+        }
+
+        private (int? userId, int? patientId, int? doctorId, string role) GetCurrentIdentity()
+        {
+            string role = User.IsInRole("Administrator") ? "Administrator"
+                        : User.IsInRole("Doctor") ? "Doctor"
+                        : User.IsInRole("Patient") ? "Patient"
+                        : string.Empty;
+
+            int? userId = int.TryParse(User.FindFirst("UserId")?.Value, out var uid) ? uid : null;
+            int? patientId = int.TryParse(User.FindFirst("PatientId")?.Value, out var pid) ? pid : null;
+            int? doctorId = int.TryParse(User.FindFirst("DoctorId")?.Value, out var did) ? did : null;
+
+            return (userId, patientId, doctorId, role);
+        }
+
+        // GET /Notifications
+        public async Task<IActionResult> Index(string? typeFilter, string? readFilter)
+        {
+            var (userId, patientId, doctorId, role) = GetCurrentIdentity();
+
+            var notifications = role switch
+            {
+                "Administrator" => userId.HasValue ? await _notificationRepository.GetForUserAsync(userId.Value) : new(),
+                "Doctor" => doctorId.HasValue ? await _notificationRepository.GetForDoctorAsync(doctorId.Value) : new(),
+                "Patient" => patientId.HasValue ? await _notificationRepository.GetForPatientAsync(patientId.Value) : new(),
+                _ => new()
+            };
+
+            if (!string.IsNullOrEmpty(typeFilter))
+            {
+                notifications = notifications.Where(n => n.Type == typeFilter).ToList();
+            }
+
+            if (readFilter == "unread")
+            {
+                notifications = notifications.Where(n => !n.IsRead).ToList();
+            }
+            else if (readFilter == "read")
+            {
+                notifications = notifications.Where(n => n.IsRead).ToList();
+            }
+
+            ViewBag.TypeFilter = typeFilter;
+            ViewBag.ReadFilter = readFilter;
+
+            return View(notifications);
+        }
+
+        // GET /Notifications/Recent  (за dropdown)
+        [HttpGet]
+        public async Task<IActionResult> Recent()
+        {
+            var (userId, patientId, doctorId, role) = GetCurrentIdentity();
+
+            var notifications = role switch
+            {
+                "Administrator" => userId.HasValue ? await _notificationRepository.GetForUserAsync(userId.Value) : new(),
+                "Doctor" => doctorId.HasValue ? await _notificationRepository.GetForDoctorAsync(doctorId.Value) : new(),
+                "Patient" => patientId.HasValue ? await _notificationRepository.GetForPatientAsync(patientId.Value) : new(),
+                _ => new()
+            };
+
+            var recent = notifications.Take(8).ToList();
+            return PartialView("_NotificationsDropdownList", recent);
+        }
+
+        // GET /Notifications/UnreadCount  (за AJAX polling)
+        [HttpGet]
+        public async Task<IActionResult> UnreadCount()
+        {
+            var (userId, patientId, doctorId, role) = GetCurrentIdentity();
+
+            int count = role switch
+            {
+                "Administrator" => userId.HasValue ? await _notificationRepository.GetUnreadCountAsync(userId, null, null) : 0,
+                "Doctor" => doctorId.HasValue ? await _notificationRepository.GetUnreadCountAsync(null, null, doctorId) : 0,
+                "Patient" => patientId.HasValue ? await _notificationRepository.GetUnreadCountAsync(null, patientId, null) : 0,
+                _ => 0
+            };
+
+            return Json(new { count });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> MarkAsRead(int id)
+        {
+            await _notificationRepository.MarkAsReadAsync(id);
+            return Json(new { success = true });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> MarkAllAsRead()
+        {
+            var (userId, patientId, doctorId, role) = GetCurrentIdentity();
+
+            switch (role)
+            {
+                case "Administrator":
+                    await _notificationRepository.MarkAllAsReadAsync(userId, null, null);
+                    break;
+                case "Doctor":
+                    await _notificationRepository.MarkAllAsReadAsync(null, null, doctorId);
+                    break;
+                case "Patient":
+                    await _notificationRepository.MarkAllAsReadAsync(null, patientId, null);
+                    break;
+            }
+
+            return RedirectToAction(nameof(Index));
+        }
+    }
+}

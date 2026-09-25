@@ -346,6 +346,11 @@ namespace OrdinacijaWEB.Controllers
         [HttpGet]
         public async Task<IActionResult> GetAvailableSlots(int doctorId, DateTime date)
         {
+            if (date.Date < DateTime.Today)
+            {
+                return Json(new List<object>());
+            }
+
             var doctors = await _repository.GetDoctorsAsync();
             var doctor = doctors?.FirstOrDefault(d => d.Id == doctorId);
 
@@ -462,6 +467,11 @@ namespace OrdinacijaWEB.Controllers
         [HttpGet]
         public async Task<IActionResult> GetFreeSlots(int doctorId, DateTime date, string? specialty = null)
         {
+            if (date.Date < DateTime.Today)
+            {
+                return Json(new List<object>());
+            }
+
             var doctors = await _repository.GetDoctorsAsync() ?? new List<Doctor>();
 
             IEnumerable<Doctor> doctorsToSearch = doctors;

@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - OrdinacijaWEB</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/OrdinacijaWEB.styles.css" asp-append-version="true" />
     <style>
@@ -24,6 +25,10 @@
             }
             .field-feedback.invalid {
                 color: #dc3545;
+            }
+
+            .dropdown-item-notification:hover {
+                background-color: #f1f3f5;
             }
     </style>
 </head>
@@ -75,10 +80,11 @@
                         }
                     </ul>
 
-                    <ul class="navbar-nav">
+                    <ul class="navbar-nav align-items-center">
                         @if (User.Identity != null && User.Identity.IsAuthenticated)
                         {
-                            <li class="nav-item d-flex align-items-center me-3">
+                            <partial name="_NotificationsBell" />
+                            <li class="nav-item d-flex align-items-center mx-3">
                                 <span class="text-muted small">Hello, <strong>@User.Identity.Name</strong></span>
                             </li>
                             <li class="nav-item">
@@ -112,6 +118,10 @@
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    @if (User.Identity != null && User.Identity.IsAuthenticated)
+    {
+        <script src="~/js/notifications.js"></script>
+    }
     <script>
             function showFieldValid(inputEl, message) {
                 var feedback = inputEl.next('.field-feedback');

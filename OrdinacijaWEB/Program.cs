@@ -26,6 +26,10 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 
 builder.Services.AddHttpClient<IMedicalRecordRepository, MedicalRecordRepository>();
 builder.Services.AddHttpClient<IDoctorWorkingHoursRepository, DoctorWorkingHoursRepository>();
+builder.Services.AddHttpClient<INotificationRepository, NotificationRepository>(client =>
+{
+    client.BaseAddress = new Uri("http://localhost:5110/");
+});
 
 var app = builder.Build();
 
