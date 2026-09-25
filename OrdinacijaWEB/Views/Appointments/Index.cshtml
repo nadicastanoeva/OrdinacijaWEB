@@ -22,7 +22,6 @@
             overflow: visible !important;
         }
 
-        /* Take everything except the print area out of the layout (not just hide it) */
         header, footer, .no-print, .container-fluid {
             display: none !important;
         }
@@ -264,19 +263,56 @@
     </div>
 </div>
 
+<div class="modal fade" id="completeExamModal" tabindex="-1" aria-labelledby="completeExamModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow rounded-4">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold" id="completeExamModalLabel">
+                    <i class="bi bi-check-circle-fill text-success me-2"></i>Complete Examination
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body pt-2">
+                <p class="text-muted small mb-3" id="completeExamPatientLabel">
+                    Enter the examination notes below before marking this appointment as completed.
+                </p>
+                <input type="hidden" id="completeExamAppointmentId" />
+                <div class="mb-2">
+                    <label for="completeExamNotes" class="form-label fw-semibold small text-secondary">
+                        <i class="bi bi-journal-text me-1"></i>Examination Notes
+                    </label>
+                    <textarea id="completeExamNotes" class="form-control" rows="5" maxlength="1000" placeholder="Diagnosis, findings, recommendations..."></textarea>
+                    <div class="form-text text-end"><span id="completeExamNotesCount">0</span>/1000</div>
+                </div>
+                <div id="completeExamError" class="alert alert-danger py-2 px-3 small mb-0 d-none"></div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-outline-secondary fw-semibold" data-bs-dismiss="modal">
+                    Cancel
+                </button>
+                <button type="button" id="completeExamSubmitBtn" class="btn btn-success fw-semibold px-4" onclick="submitCompleteExam()">
+                    <span id="completeExamSubmitSpinner" class="spinner-border spinner-border-sm me-1 d-none" role="status" aria-hidden="true"></span>
+                    <i class="bi bi-check-lg me-1"></i>Mark as Completed
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 @section Scripts {
     <script>
         var currentDoctorName = '@(User.IsInRole("Doctor") && User.Identity != null && User.Identity.IsAuthenticated ? User.Identity.Name : "")';
+        var completeExamModalInstance = null;
 
         function loadAppointments(callback) {
             var formData = $('#filterForm').serialize();
-            $.get('@Url.Action("GetAppointmentsTable", "Appointments")', formData, function(data) {
+            $.get('@Url.Action("GetAppointmentsTable", "Appointments")', formData, function (data) {
                 $('#tableContainer').html(data);
                 updateKPIs();
                 if (typeof callback === 'function') {
                     callback();
                 }
-            }).fail(function() {
+            }).fail(function () {
                 $('#tableContainer').html('<div class="alert alert-danger shadow-sm"><i class="bi bi-exclamation-triangle me-2"></i>Error loading appointments. Please check API connection.</div>');
             });
         }
@@ -293,23 +329,62 @@
             }
         }
 
-        function completeExam(id) {
-            var notes = prompt('Enter examination notes:');
-            if (notes !== null) {
-                $.post('@Url.Action("CompleteExam", "Appointments")', { id: id, notes: notes }, function (response) {
+        function getCompleteExamModal() {
+            if (!completeExamModalInstance) {
+                completeExamModalInstance = new bootstrap.Modal(document.getElementById('completeExamModal'));
+            }
+            return completeExamModalInstance;
+        }
+
+        function openCompleteExamModal(id, patientName) {
+            $('#completeExamAppointmentId').val(id);
+            $('#completeExamNotes').val('');
+            $('#completeExamNotesCount').text('0');
+            $('#completeExamError').addClass('d-none').text('');
+
+            if (patientName) {
+                $('#completeExamPatientLabel').html('Enter examination notes for <strong>' + patientName + '</strong> before marking this appointment as completed.');
+            } else {
+                $('#completeExamPatientLabel').text('Enter the examination notes below before marking this appointment as completed.');
+            }
+
+            getCompleteExamModal().show();
+        }
+
+        function submitCompleteExam() {
+            var id = $('#completeExamAppointmentId').val();
+            var notes = $('#completeExamNotes').val();
+
+            var $btn = $('#completeExamSubmitBtn');
+            var $spinner = $('#completeExamSubmitSpinner');
+            var $error = $('#completeExamError');
+
+            $error.addClass('d-none').text('');
+            $btn.prop('disabled', true);
+            $spinner.removeClass('d-none');
+
+            $.post('@Url.Action("CompleteExam", "Appointments")', { id: id, notes: notes })
+                .done(function (response) {
                     if (response.success) {
+                        getCompleteExamModal().hide();
                         loadAppointments();
                     } else {
-                        alert(response.message);
+                        $error.removeClass('d-none').text(response.message || 'Unable to complete the examination.');
                     }
+                })
+                .fail(function () {
+                    $error.removeClass('d-none').text('Error connecting to the server. Please try again.');
+                })
+                .always(function () {
+                    $btn.prop('disabled', false);
+                    $spinner.addClass('d-none');
                 });
-            }
         }
 
         function printAppointments() {
-            loadAppointments(function() {
+            loadAppointments(function () {
                 buildPrintArea();
-                setTimeout(function() {
+                setTimeout(function () {
                     window.print();
                 }, 50);
             });
@@ -329,7 +404,7 @@
 
             if (sourceTable) {
                 var clone = sourceTable.cloneNode(true);
-                clone.querySelectorAll('tr').forEach(function(row) {
+                clone.querySelectorAll('tr').forEach(function (row) {
                     var cells = row.querySelectorAll('th, td');
                     if (cells.length > 0) {
                         cells[cells.length - 1].remove();
@@ -359,7 +434,7 @@
             var completed = 0;
             var canceled = 0;
 
-            rows.each(function() {
+            rows.each(function () {
                 var rowText = $(this).text();
                 if (rowText.trim().length > 0 && !rowText.includes("No matching appointments found")) {
                     total++;
@@ -375,23 +450,27 @@
             $('#canceledCount').text(canceled);
         }
 
-        $(document).ready(function() {
+        $(document).ready(function () {
             loadAppointments();
 
-            $('#filterForm').on('submit', function(e) {
+            $('#filterForm').on('submit', function (e) {
                 e.preventDefault();
                 loadAppointments();
             });
 
-            $('#resetBtn').on('click', function() {
+            $('#resetBtn').on('click', function () {
                 $('#filterForm')[0].reset();
                 loadAppointments();
+            });
+
+            $('#completeExamNotes').on('input', function () {
+                $('#completeExamNotesCount').text($(this).val().length);
             });
         });
 
         function deleteAppointment(id) {
             if (confirm('Are you sure you want to delete this appointment?')) {
-                $.post('@Url.Action("Delete", "Appointments")', { id: id }, function(response) {
+                $.post('@Url.Action("Delete", "Appointments")', { id: id }, function (response) {
                     if (response.success) {
                         loadAppointments();
                     } else {

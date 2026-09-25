@@ -63,7 +63,7 @@
 
                                             @if (item.Status == "InProgress" || item.Status == "In Progress")
                                             {
-                                                <button type="button" onclick="completeExam(@item.Id)" class="btn btn-outline-success" title="Complete Exam">
+                                                <button type="button" onclick="openCompleteExamModal(@item.Id, '@Html.Raw(Html.Encode(item.PatientName).Replace("'", "\\'"))')" class="btn btn-outline-success" title="Complete Exam">
                                                     <i class="bi bi-check-lg"></i> Complete
                                                 </button>
                                             }
