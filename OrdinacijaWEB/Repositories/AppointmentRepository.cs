@@ -23,95 +23,153 @@ namespace OrdinacijaWEB.Repositories
             };
         }
 
-        public async Task<IEnumerable<AppointmentViewModel>> GetFilteredAppointmentsAsync(AppointmentFilterModel filter)
+        private async Task<List<AppointmentViewModel>> GetFilteredQueryAsync(AppointmentFilterModel filter)
+        {
+            var appointments = await _httpClient.GetFromJsonAsync<IEnumerable<AppointmentViewModel>>("api/appointments", _jsonOptions)
+                               ?? new List<AppointmentViewModel>();
+
+            var doctors = await GetDoctorsAsync();
+            var doctorDict = doctors.ToDictionary(d => d.Id, d => d);
+
+            var patients = await GetPatientsAsync();
+            var patientDict = patients.ToDictionary(p => p.Id, p => p);
+
+            foreach (var app in appointments)
+            {
+                if (doctorDict.TryGetValue(app.DoctorId, out var doc))
+                {
+                    if (string.IsNullOrWhiteSpace(app.DoctorName))
+                    {
+                        app.DoctorName = !string.IsNullOrEmpty(doc.FirstName)
+                            ? $"{doc.FirstName} {doc.LastName}"
+                            : doc.FullName ?? $"Doctor #{doc.Id}";
+                    }
+
+                    if (string.IsNullOrWhiteSpace(app.Specialty))
+                    {
+                        app.Specialty = doc.Specialty ?? "General";
+                    }
+                }
+
+                if (patientDict.TryGetValue(app.PatientId, out var pat))
+                {
+                    if (string.IsNullOrWhiteSpace(app.PatientName))
+                    {
+                        app.PatientName = !string.IsNullOrEmpty(pat.FirstName)
+                            ? $"{pat.FirstName} {pat.LastName}"
+                            : pat.FullName ?? $"Patient #{pat.Id}";
+                    }
+                }
+                else if (string.IsNullOrWhiteSpace(app.PatientName))
+                {
+                    app.PatientName = app.PatientId > 0 ? $"Patient #{app.PatientId}" : "N/A";
+                }
+            }
+
+            var query = appointments.AsQueryable();
+
+            if (filter.DoctorId.HasValue && filter.DoctorId.Value > 0)
+            {
+                query = query.Where(a => a.DoctorId == filter.DoctorId.Value);
+            }
+
+            if (filter.PatientId.HasValue && filter.PatientId.Value > 0)
+            {
+                query = query.Where(a => a.PatientId == filter.PatientId.Value);
+            }
+
+            if (!string.IsNullOrWhiteSpace(filter.Specialty))
+            {
+                query = query.Where(a => a.Specialty != null &&
+                                         a.Specialty.Equals(filter.Specialty, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (!string.IsNullOrWhiteSpace(filter.Status))
+            {
+                query = query.Where(a => a.Status != null &&
+                                         a.Status.Equals(filter.Status, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (filter.FromDate.HasValue)
+            {
+                query = query.Where(a => a.AppointmentDate.Date >= filter.FromDate.Value.Date);
+            }
+
+            if (filter.ToDate.HasValue)
+            {
+                query = query.Where(a => a.AppointmentDate.Date <= filter.ToDate.Value.Date);
+            }
+
+            if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
+            {
+                var term = filter.SearchTerm.Trim().ToLower();
+                query = query.Where(a => (a.PatientName != null && a.PatientName.ToLower().Contains(term)) ||
+                                         (a.DoctorName != null && a.DoctorName.ToLower().Contains(term)) ||
+                                         (a.Specialty != null && a.Specialty.ToLower().Contains(term)) ||
+                                         (a.Status != null && a.Status.ToLower().Contains(term)));
+            }
+
+            return query
+                .OrderBy(a => a.AppointmentDate)
+                .ThenBy(a => a.AppointmentTime)
+                .ToList();
+        }
+
+        public async Task<PagedResult<AppointmentViewModel>> GetFilteredAppointmentsAsync(AppointmentFilterModel filter)
         {
             try
             {
-                var appointments = await _httpClient.GetFromJsonAsync<IEnumerable<AppointmentViewModel>>("api/appointments", _jsonOptions)
-                                   ?? new List<AppointmentViewModel>();
+                var ordered = await GetFilteredQueryAsync(filter);
 
-                var doctors = await GetDoctorsAsync();
-                var doctorDict = doctors.ToDictionary(d => d.Id, d => d);
+                int totalCount = ordered.Count;
+                int scheduledCount = ordered.Count(a => a.Status == "Scheduled");
+                int completedCount = ordered.Count(a => a.Status == "Completed");
+                int canceledCount = ordered.Count(a => a.Status == "Canceled");
+                int inProgressCount = ordered.Count(a => a.Status == "InProgress" || a.Status == "In Progress");
 
-                var patients = await GetPatientsAsync();
-                var patientDict = patients.ToDictionary(p => p.Id, p => p);
+                int pageSize = filter.PageSize > 0 ? filter.PageSize : 10;
+                int pageNumber = filter.PageNumber > 0 ? filter.PageNumber : 1;
 
-                foreach (var app in appointments)
+                int totalPages = pageSize <= 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);
+                if (totalPages > 0 && pageNumber > totalPages)
                 {
-                    if (doctorDict.TryGetValue(app.DoctorId, out var doc))
-                    {
-                        if (string.IsNullOrWhiteSpace(app.DoctorName))
-                        {
-                            app.DoctorName = !string.IsNullOrEmpty(doc.FirstName)
-                                ? $"{doc.FirstName} {doc.LastName}"
-                                : doc.FullName ?? $"Doctor #{doc.Id}";
-                        }
-
-                        if (string.IsNullOrWhiteSpace(app.Specialty))
-                        {
-                            app.Specialty = doc.Specialty ?? "General";
-                        }
-                    }
-
-                    if (patientDict.TryGetValue(app.PatientId, out var pat))
-                    {
-                        if (string.IsNullOrWhiteSpace(app.PatientName))
-                        {
-                            app.PatientName = !string.IsNullOrEmpty(pat.FirstName)
-                                ? $"{pat.FirstName} {pat.LastName}"
-                                : pat.FullName ?? $"Patient #{pat.Id}";
-                        }
-                    }
-                    else if (string.IsNullOrWhiteSpace(app.PatientName))
-                    {
-                        app.PatientName = app.PatientId > 0 ? $"Patient #{app.PatientId}" : "N/A";
-                    }
+                    pageNumber = totalPages;
                 }
 
-                var query = appointments.AsQueryable();
+                var pageItems = ordered
+                    .Skip((pageNumber - 1) * pageSize)
+                    .Take(pageSize)
+                    .ToList();
 
-                if (filter.DoctorId.HasValue && filter.DoctorId.Value > 0)
+                return new PagedResult<AppointmentViewModel>
                 {
-                    query = query.Where(a => a.DoctorId == filter.DoctorId.Value);
-                }
-
-                if (filter.PatientId.HasValue && filter.PatientId.Value > 0)
+                    Items = pageItems,
+                    PageNumber = pageNumber,
+                    PageSize = pageSize,
+                    TotalCount = totalCount,
+                    ScheduledCount = scheduledCount,
+                    CompletedCount = completedCount,
+                    CanceledCount = canceledCount,
+                    InProgressCount = inProgressCount
+                };
+            }
+            catch
+            {
+                return new PagedResult<AppointmentViewModel>
                 {
-                    query = query.Where(a => a.PatientId == filter.PatientId.Value);
-                }
+                    Items = new List<AppointmentViewModel>(),
+                    PageNumber = filter.PageNumber > 0 ? filter.PageNumber : 1,
+                    PageSize = filter.PageSize > 0 ? filter.PageSize : 10,
+                    TotalCount = 0
+                };
+            }
+        }
 
-                if (!string.IsNullOrWhiteSpace(filter.Specialty))
-                {
-                    query = query.Where(a => a.Specialty != null &&
-                                             a.Specialty.Equals(filter.Specialty, StringComparison.OrdinalIgnoreCase));
-                }
-
-                if (!string.IsNullOrWhiteSpace(filter.Status))
-                {
-                    query = query.Where(a => a.Status != null &&
-                                             a.Status.Equals(filter.Status, StringComparison.OrdinalIgnoreCase));
-                }
-
-                if (filter.FromDate.HasValue)
-                {
-                    query = query.Where(a => a.AppointmentDate.Date >= filter.FromDate.Value.Date);
-                }
-
-                if (filter.ToDate.HasValue)
-                {
-                    query = query.Where(a => a.AppointmentDate.Date <= filter.ToDate.Value.Date);
-                }
-
-                if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
-                {
-                    var term = filter.SearchTerm.Trim().ToLower();
-                    query = query.Where(a => (a.PatientName != null && a.PatientName.ToLower().Contains(term)) ||
-                                             (a.DoctorName != null && a.DoctorName.ToLower().Contains(term)) ||
-                                             (a.Specialty != null && a.Specialty.ToLower().Contains(term)) ||
-                                             (a.Status != null && a.Status.ToLower().Contains(term)));
-                }
-
-                return query.ToList();
+        public async Task<List<AppointmentViewModel>> GetAllFilteredAppointmentsAsync(AppointmentFilterModel filter)
+        {
+            try
+            {
+                return await GetFilteredQueryAsync(filter);
             }
             catch
             {

@@ -1,4 +1,12 @@
-﻿@model IEnumerable<OrdinacijaWEB.Models.AppointmentViewModel>
+﻿@model OrdinacijaWEB.Models.PagedResult<OrdinacijaWEB.Models.AppointmentViewModel>
+
+<div id="kpiDataHolder"
+     data-total="@Model.TotalCount"
+     data-scheduled="@Model.ScheduledCount"
+     data-completed="@Model.CompletedCount"
+     data-canceled="@Model.CanceledCount"
+     data-inprogress="@Model.InProgressCount"
+     style="display:none;"></div>
 
 <div class="card border-0 shadow-sm rounded-3">
     <div class="card-body p-0">
@@ -15,11 +23,11 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @if (Model != null && Model.Any())
+                    @if (Model != null && Model.Items != null && Model.Items.Any())
                     {
                         bool isStaff = User.IsInRole("Doctor") || User.IsInRole("Administrator");
 
-                        @foreach (var item in Model)
+                        @foreach (var item in Model.Items)
                         {
                             <tr>
                                 <td class="ps-4 fw-bold text-dark">
@@ -110,3 +118,59 @@
         </div>
     </div>
 </div>
+
+@if (Model != null && Model.TotalCount > 0)
+{
+    <div class="d-flex justify-content-between align-items-center mt-3 no-print" data-total-pages="@Model.TotalPages">
+        <div class="text-muted small">
+            Showing page @Model.PageNumber of @Model.TotalPages
+            <span class="ms-1">(@Model.TotalCount total appointment@(Model.TotalCount == 1 ? "" : "s"))</span>
+        </div>
+        <nav aria-label="Appointments pagination">
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item @(Model.HasPreviousPage ? "" : "disabled")">
+                    <button type="button" class="page-link" onclick="goToAppointmentsPage(@(Model.PageNumber - 1))" @(Model.HasPreviousPage ? "" : "tabindex=\"-1\" aria-disabled=\"true\"")>
+                        <i class="bi bi-chevron-left"></i> Previous
+                    </button>
+                </li>
+
+                @{
+                    int windowStart = Math.Max(1, Model.PageNumber - 2);
+                    int windowEnd = Math.Min(Model.TotalPages, windowStart + 4);
+                    windowStart = Math.Max(1, Math.Min(windowStart, windowEnd - 4));
+                }
+
+                @if (windowStart > 1)
+                {
+                    <li class="page-item"><button type="button" class="page-link" onclick="goToAppointmentsPage(1)">1</button></li>
+                    if (windowStart > 2)
+                    {
+                        <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+                    }
+                }
+
+                @for (int p = windowStart; p <= windowEnd; p++)
+                {
+                    <li class="page-item @(p == Model.PageNumber ? "active" : "")">
+                        <button type="button" class="page-link" onclick="goToAppointmentsPage(@p)">@p</button>
+                    </li>
+                }
+
+                @if (windowEnd < Model.TotalPages)
+                {
+                    if (windowEnd < Model.TotalPages - 1)
+                    {
+                        <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+                    }
+                    <li class="page-item"><button type="button" class="page-link" onclick="goToAppointmentsPage(@Model.TotalPages)">@Model.TotalPages</button></li>
+                }
+
+                <li class="page-item @(Model.HasNextPage ? "" : "disabled")">
+                    <button type="button" class="page-link" onclick="goToAppointmentsPage(@(Model.PageNumber + 1))" @(Model.HasNextPage ? "" : "tabindex=\"-1\" aria-disabled=\"true\"")>
+                        Next <i class="bi bi-chevron-right"></i>
+                    </button>
+                </li>
+            </ul>
+        </nav>
+    </div>
+}

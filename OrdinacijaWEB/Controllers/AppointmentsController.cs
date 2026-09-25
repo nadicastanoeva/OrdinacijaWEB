@@ -76,6 +76,9 @@ namespace OrdinacijaWEB.Controllers
         {
             try
             {
+                if (filter.PageNumber <= 0) filter.PageNumber = 1;
+                if (filter.PageSize <= 0) filter.PageSize = 10;
+
                 if (User.IsInRole("Doctor"))
                 {
                     var docClaim = User.FindFirst("DoctorId")?.Value;
@@ -103,12 +106,63 @@ namespace OrdinacijaWEB.Controllers
                     }
                     else
                     {
-                        return PartialView("_AppointmentsTablePartial", new List<AppointmentViewModel>());
+                        return PartialView("_AppointmentsTablePartial", new PagedResult<AppointmentViewModel>
+                        {
+                            Items = new List<AppointmentViewModel>(),
+                            PageNumber = 1,
+                            PageSize = filter.PageSize,
+                            TotalCount = 0
+                        });
                     }
                 }
 
-                var appointments = await _repository.GetFilteredAppointmentsAsync(filter);
-                return PartialView("_AppointmentsTablePartial", appointments ?? new List<AppointmentViewModel>());
+                var result = await _repository.GetFilteredAppointmentsAsync(filter);
+                return PartialView("_AppointmentsTablePartial", result);
+            }
+            catch
+            {
+                return StatusCode(500, "Error connecting to API");
+            }
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> GetAppointmentsForExport(AppointmentFilterModel filter)
+        {
+            try
+            {
+                if (User.IsInRole("Doctor"))
+                {
+                    var docClaim = User.FindFirst("DoctorId")?.Value;
+                    if (int.TryParse(docClaim, out int docId))
+                    {
+                        filter.DoctorId = docId;
+                    }
+                    else
+                    {
+                        var doctors = await _repository.GetDoctorsAsync();
+                        var doctor = DoctorMatcher.FindByUsername(doctors, User.Identity?.Name);
+                        if (doctor != null)
+                        {
+                            filter.DoctorId = doctor.Id;
+                        }
+                    }
+                }
+
+                if (User.IsInRole("Patient"))
+                {
+                    var patClaim = User.FindFirst("PatientId")?.Value;
+                    if (int.TryParse(patClaim, out int patId))
+                    {
+                        filter.PatientId = patId;
+                    }
+                    else
+                    {
+                        return Json(new List<AppointmentViewModel>());
+                    }
+                }
+
+                var allAppointments = await _repository.GetAllFilteredAppointmentsAsync(filter);
+                return Json(allAppointments);
             }
             catch
             {

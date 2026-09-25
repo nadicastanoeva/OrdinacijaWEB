@@ -39,11 +39,13 @@ namespace OrdinacijaWEB.Controllers
                             var filter = new AppointmentFilterModel
                             {
                                 PatientId = patId,
-                                FromDate = DateTime.Today
+                                FromDate = DateTime.Today,
+                                PageNumber = 1,
+                                PageSize = 5
                             };
 
-                            var appointments = await _repository.GetFilteredAppointmentsAsync(filter);
-                            model.UpcomingAppointments = (appointments ?? new List<AppointmentViewModel>())
+                            var result = await _repository.GetFilteredAppointmentsAsync(filter);
+                            model.UpcomingAppointments = (result?.Items ?? new List<AppointmentViewModel>())
                                 .Where(a => a.Status == "Scheduled")
                                 .OrderBy(a => a.AppointmentDate)
                                 .ThenBy(a => a.AppointmentTime)
@@ -72,11 +74,13 @@ namespace OrdinacijaWEB.Controllers
                             {
                                 DoctorId = docId,
                                 FromDate = DateTime.Today,
-                                ToDate = DateTime.Today
+                                ToDate = DateTime.Today,
+                                PageNumber = 1,
+                                PageSize = 100
                             };
 
-                            var appointments = await _repository.GetFilteredAppointmentsAsync(filter);
-                            model.TodaysSchedule = (appointments ?? new List<AppointmentViewModel>())
+                            var result = await _repository.GetFilteredAppointmentsAsync(filter);
+                            model.TodaysSchedule = (result?.Items ?? new List<AppointmentViewModel>())
                                 .OrderBy(a => a.AppointmentTime)
                                 .ToList();
 

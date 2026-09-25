@@ -4,7 +4,8 @@ namespace OrdinacijaWEB.Repositories
 {
     public interface IAppointmentRepository
     {
-        Task<IEnumerable<AppointmentViewModel>> GetFilteredAppointmentsAsync(AppointmentFilterModel filter);
+        Task<PagedResult<AppointmentViewModel>> GetFilteredAppointmentsAsync(AppointmentFilterModel filter);
+        Task<List<AppointmentViewModel>> GetAllFilteredAppointmentsAsync(AppointmentFilterModel filter);
         Task<AppointmentViewModel?> GetByIdAsync(int id);
         Task<bool> CreateAsync(AppointmentCreateViewModel model);
         Task<bool> UpdateAsync(AppointmentViewModel model);
