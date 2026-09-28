@@ -142,6 +142,11 @@ else if (isPatient)
             </a>
         </div>
 
+        @if (Model.LoadFailed)
+        {
+            <div class="ord-notice"><i class="bi bi-cloud-slash"></i> <span>We could not load your schedule because the clinic server is not responding. Please refresh in a moment.</span></div>
+        }
+
         <div class="ord-dash-grid">
             <div class="ord-panel ord-panel-wide">
                 <div class="ord-panel-head">
@@ -211,16 +216,26 @@ else if (isDoctor)
                 <h1>Welcome, Dr. @User.Identity!.Name</h1>
                 <p class="text-muted mb-0">Your schedule for today, @DateTime.Today.ToString("dddd, dd MMMM yyyy")</p>
             </div>
-            <a asp-controller="WorkingHours" asp-action="Index" class="ord-btn ord-btn-primary">
-                <i class="bi bi-clock"></i> Working Hours
-            </a>
+            <div class="d-flex gap-2 flex-wrap">
+                <a asp-controller="Schedule" asp-action="Day" class="ord-btn ord-btn-primary">
+                    <i class="bi bi-calendar2-day"></i> Open Full Day Schedule
+                </a>
+                <a asp-controller="WorkingHours" asp-action="Index" class="ord-btn ord-btn-primary">
+                    <i class="bi bi-clock"></i> Working Hours
+                </a>
+            </div>
         </div>
+
+        @if (Model.LoadFailed)
+        {
+            <div class="ord-notice"><i class="bi bi-cloud-slash"></i> <span>We could not load your schedule because the clinic server is not responding. Please refresh in a moment.</span></div>
+        }
 
         <div class="ord-dash-grid">
             <div class="ord-panel ord-panel-wide">
                 <div class="ord-panel-head">
                     <h2><i class="bi bi-calendar2-day text-primary"></i> Today's Schedule</h2>
-                    <a asp-controller="Appointments" asp-action="Index" class="ord-link">All Appointments <i class="bi bi-arrow-right"></i></a>
+                    <a asp-controller="Schedule" asp-action="Day" class="ord-link">Full day view <i class="bi bi-arrow-right"></i></a>
                 </div>
 
                 @if (Model.TodaysSchedule.Any())

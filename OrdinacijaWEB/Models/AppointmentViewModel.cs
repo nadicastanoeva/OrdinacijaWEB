@@ -30,6 +30,9 @@ namespace OrdinacijaWEB.Models
         [JsonPropertyName("doctorName")]
         public string DoctorName { get; set; } = string.Empty;
 
+        [JsonPropertyName("patientPhone")]
+        public string? PatientPhone { get; set; }
+
         [JsonPropertyName("specialty")]
         public string Specialty { get; set; } = string.Empty;
 

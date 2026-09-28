@@ -1,0 +1,336 @@
+﻿@model DailyScheduleViewModel
+@{
+    ViewData["Title"] = "Daily Schedule";
+    int? routeDoctor = Model.CanPickDoctor && Model.DoctorId > 0 ? Model.DoctorId : (int?)null;
+    const double circ = 339.292; // 2 * PI * 54
+    double ringOffset = circ * (1 - Model.ProgressPercent / 100.0);
+    string Hm(TimeSpan t) => t.ToString(@"hh\:mm");
+    string DayUrl(DateTime d) => Url.Action("Day", "Schedule", new { date = d.ToString("yyyy-MM-dd"), doctorId = routeDoctor })!;
+    int total = Math.Max(Model.Total, 1);
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+}
+@functions {
+    static string Initials(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "?";
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length == 1
+            ? parts[0].Substring(0, 1).ToUpperInvariant()
+            : (parts[0].Substring(0, 1) + parts[^1].Substring(0, 1)).ToUpperInvariant();
+    }
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/schedule.css" asp-append-version="true" />
+}
+
+<div class="sch">
+
+    @* ============ HERO ============ *@
+    <section class="sch-hero">
+        <div>
+            <div class="sch-crumb">
+                <a asp-controller="Home" asp-action="Index"><i class="bi bi-house-door"></i> Home</a>
+                <i class="bi bi-chevron-right"></i>
+                <span>Daily schedule</span>
+            </div>
+            <h1>@Model.Date.ToString("dddd, dd MMMM yyyy")</h1>
+            @if (!Model.NoDoctorSelected)
+            {
+                <div class="sch-sub">
+                    <span><i class="bi bi-person-badge"></i> Dr. @Model.DoctorName</span>
+                    @if (!string.IsNullOrWhiteSpace(Model.Specialty))
+                    {
+                        <span><i class="bi bi-heart-pulse"></i> @Model.Specialty</span>
+                    }
+                    @if (Model.IsDayOff)
+                    {
+                        <span><i class="bi bi-moon-stars"></i> Day off</span>
+                    }
+                    else if (Model.WorkStart.HasValue && Model.WorkEnd.HasValue)
+                    {
+                        <span><i class="bi bi-clock"></i> @Hm(Model.WorkStart.Value) – @Hm(Model.WorkEnd.Value)@(Model.HasCustomHours ? " (custom hours)" : "")</span>
+                    }
+                </div>
+            }
+            @if (Model.IsToday)
+            {
+                <span class="sch-chip-live"><span class="sch-dot"></span> Live &middot; <span id="sch-clock">@DateTime.Now.ToString("HH:mm")</span></span>
+            }
+        </div>
+
+        @if (!Model.NoDoctorSelected)
+        {
+            <div class="sch-ring" title="@Model.Completed of @Model.Total completed">
+                <svg viewBox="0 0 132 132">
+                    <circle class="trk" cx="66" cy="66" r="54" fill="none" stroke-width="11"></circle>
+                    <circle class="bar" id="sch-ring-bar" cx="66" cy="66" r="54" fill="none" stroke-width="11"
+                            stroke-dasharray="@circ.ToString("0.###", inv)"
+                            stroke-dashoffset="@circ.ToString("0.###", inv)"
+                            data-target="@ringOffset.ToString("0.###", inv)"></circle>
+                </svg>
+                <div class="lbl"><strong>@Model.ProgressPercent%</strong><small>done</small></div>
+            </div>
+        }
+    </section>
+
+    @* ============ TOOLBAR ============ *@
+    <section class="sch-toolbar">
+        <div class="sch-nav">
+            <a class="sch-iconbtn" id="sch-prev" title="Previous day (←)" href="@DayUrl(Model.PrevDate)"><i class="bi bi-chevron-left"></i></a>
+            <a class="sch-today @(Model.IsToday ? "is-on" : "")" href="@DayUrl(DateTime.Today)"><i class="bi bi-calendar2-check"></i> Today</a>
+            <a class="sch-iconbtn" id="sch-next" title="Next day (→)" href="@DayUrl(Model.NextDate)"><i class="bi bi-chevron-right"></i></a>
+
+            <form method="get" asp-action="Day" class="d-inline-flex gap-2 ms-1">
+                @if (routeDoctor.HasValue)
+                {
+                    <input type="hidden" name="doctorId" value="@routeDoctor" />
+                }
+                <input type="date" name="date" class="sch-datepick" value="@Model.Date.ToString("yyyy-MM-dd")" onchange="this.form.submit()" aria-label="Jump to date" />
+            </form>
+            <a class="sch-iconbtn" href="javascript:location.reload()" title="Refresh"><i class="bi bi-arrow-clockwise"></i></a>
+            <button type="button" class="sch-iconbtn sch-print-hide" onclick="window.print()" title="Print this day"><i class="bi bi-printer"></i></button>
+        </div>
+
+        @if (!Model.NoDoctorSelected)
+        {
+            <div class="sch-week" aria-label="Week">
+                @foreach (var d in Model.WeekStrip)
+                {
+                    var cls = "sch-day" + (d.Date == Model.Date ? " is-sel" : "") + (d.Date == DateTime.Today ? " is-today" : "") + (!Model.IsWorkDay(d) ? " off" : "");
+                    <a class="@cls" href="@DayUrl(d)">
+                        <small>@d.ToString("ddd")</small><b>@d.Day</b>
+                    </a>
+                }
+            </div>
+        }
+
+        @if (Model.CanPickDoctor && Model.Doctors.Any())
+        {
+            <form method="get" asp-action="Day">
+                <input type="hidden" name="date" value="@Model.Date.ToString("yyyy-MM-dd")" />
+                <select name="doctorId" class="sch-doctor-select" onchange="this.form.submit()" aria-label="Doctor">
+                    @foreach (var d in Model.Doctors)
+                    {
+                        <option value="@d.Id" selected="@(d.Id == Model.DoctorId)">Dr. @(d.Name + (string.IsNullOrWhiteSpace(d.Specialty) ? "" : " · " + d.Specialty))</option>
+                    }
+                </select>
+            </form>
+        }
+    </section>
+
+    @if (Model.NoDoctorSelected)
+    {
+        <div class="sch-panel sch-empty">
+            <div class="orb"><i class="bi bi-person-x"></i></div>
+            <h3>No doctor selected</h3>
+            <p>We could not link your account to a doctor profile. Ask an administrator to check your account, or pick a doctor above if you are an administrator.</p>
+        </div>
+    }
+    else
+    {
+        @* ============ STATS ============ *@
+        <section class="sch-stats">
+            <div class="sch-stat t-blue" style="--i:0"><i class="bi bi-calendar2-week"></i><div><strong data-count="@Model.Total">@Model.Total</strong><span>Appointments</span></div></div>
+            <div class="sch-stat t-amber" style="--i:1"><i class="bi bi-hourglass-split"></i><div><strong data-count="@(Model.Upcoming + Model.InProgress)">@(Model.Upcoming + Model.InProgress)</strong><span>Still to see</span></div></div>
+            <div class="sch-stat t-green" style="--i:2"><i class="bi bi-check2-circle"></i><div><strong data-count="@Model.Completed">@Model.Completed</strong><span>Completed</span></div></div>
+            <div class="sch-stat t-violet" style="--i:3"><i class="bi bi-plus-square-dotted"></i><div><strong data-count="@Model.FreeSlots">@Model.FreeSlots</strong><span>Free slots</span></div></div>
+        </section>
+
+        <div class="sch-grid">
+            @* ============ TIMELINE ============ *@
+            <section class="sch-panel">
+                <h2><i class="bi bi-list-nested text-primary"></i> Timeline</h2>
+
+                @if (Model.IsDayOff)
+                {
+                    <div class="ord-notice"><i class="bi bi-moon-stars"></i> <span>@Model.DayOffReason</span></div>
+                }
+
+                @if (Model.Slots.Count == 0)
+                {
+                    <div class="sch-empty @(Model.IsDayOff ? "off" : "")">
+                        <div class="orb"><i class="bi @(Model.IsDayOff ? "bi-cup-hot" : "bi-calendar-x")"></i></div>
+                        <h3>@(Model.IsDayOff ? "Enjoy the day off" : "Nothing scheduled")</h3>
+                        <p>@(Model.IsDayOff ? "No appointments are planned for this day." : "There are no working hours or appointments for this day.")</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="sch-filters" role="toolbar" aria-label="Filter appointments">
+                        <button type="button" class="sch-filter on" data-filter="all">All</button>
+                        <button type="button" class="sch-filter" data-filter="scheduled">Upcoming</button>
+                        <button type="button" class="sch-filter" data-filter="progress">In progress</button>
+                        <button type="button" class="sch-filter" data-filter="completed">Completed</button>
+                        <label class="sch-toggle"><input type="checkbox" id="sch-free-toggle" checked /> Show free slots</label>
+                    </div>
+
+                    <div class="sch-timeline" id="sch-timeline">
+                        @for (int i = 0; i < Model.Slots.Count; i++)
+                        {
+                            var slot = Model.Slots[i];
+                            var key = slot.StatusKey;
+                            var nodeColor = slot.IsFree ? "#cbd5e1" : key switch { "completed" => "#12b76a", "progress" => "#f79009", _ => "#0d6efd" };
+                            var rowCls = "sch-row" + (slot.IsPast ? " past" : "") + (slot.IsNow ? " now" : "") + (slot.IsFree ? " is-free" : "");
+                            <div class="@rowCls" data-status="@key" style="--i:@Math.Min(i, 24)">
+                                <div class="sch-time"><b>@Hm(slot.Start)</b><small>@Hm(slot.End)</small></div>
+                                <div class="sch-rail"><span class="sch-node" style="--c:@nodeColor"></span></div>
+                                <div class="sch-cell">
+                                    @if (slot.IsNow)
+                                    {
+                                        <span class="sch-nowtag">NOW</span>
+                                    }
+
+                                    @if (slot.IsFree)
+                                    {
+                                        <div class="sch-free">
+                                            <span><i class="bi bi-cup-hot"></i> Free</span>
+                                            @if (!slot.IsPast)
+                                            {
+                                                <a asp-controller="Appointments" asp-action="Create" asp-route-doctorId="@Model.DoctorId" asp-route-date="@Model.Date.ToString("yyyy-MM-dd")" asp-route-time="@Hm(slot.Start)"><i class="bi bi-plus-circle"></i> Book</a>
+                                            }
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        var a = slot.Appointment!;
+                                        <article class="sch-card st-@key" data-id="@a.Id">
+                                            <div class="sch-avatar">@Initials(a.PatientName)</div>
+                                            <div class="sch-who">
+                                                <strong title="@a.PatientName">@a.PatientName</strong>
+                                                <div class="sch-meta">
+                                                    <span><i class="bi bi-clock"></i> @Hm(slot.Start) – @Hm(slot.End)</span>
+                                                    @if (!string.IsNullOrWhiteSpace(a.PatientPhone))
+                                                    {
+                                                        <a href="tel:@a.PatientPhone"><i class="bi bi-telephone"></i> @a.PatientPhone</a>
+                                                    }
+                                                    @if (slot.IsOutsideHours)
+                                                    {
+                                                        <span class="sch-off">Outside working hours</span>
+                                                    }
+                                                </div>
+                                                @if (!string.IsNullOrWhiteSpace(a.Notes))
+                                                {
+                                                    <div class="sch-note"><i class="bi bi-journal-text"></i> @a.Notes</div>
+                                                }
+                                            </div>
+                                            <div class="sch-side">
+                                                <span class="sch-badge b-@key">@a.Status</span>
+                                                <div class="sch-actions">
+                                                    @if (key == "scheduled" && Model.IsToday)
+                                                    {
+                                                        <button type="button" class="sch-btn go" data-act="start" data-id="@a.Id"><i class="bi bi-play-fill"></i> Start</button>
+                                                    }
+                                                    @if (key == "progress")
+                                                    {
+                                                        <button type="button" class="sch-btn done" data-act="complete" data-id="@a.Id" data-patient="@a.PatientName" data-notes="@a.Notes"><i class="bi bi-check2"></i> Complete</button>
+                                                    }
+                                                    <a class="sch-btn ghost" asp-controller="Appointments" asp-action="Details" asp-route-id="@a.Id"><i class="bi bi-arrow-up-right"></i> Details</a>
+                                                </div>
+                                            </div>
+                                        </article>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </section>
+
+            @* ============ ASIDE ============ *@
+            <aside class="sch-aside">
+                @if (Model.Current != null)
+                {
+                    <div class="sch-panel sch-next current">
+                        <h2><i class="bi bi-activity"></i> In the room now</h2>
+                        <div class="who">@Model.Current.PatientName</div>
+                        <span class="when"><i class="bi bi-clock"></i> since @Hm(Model.Current.AppointmentTime)</span>
+                        <div class="sub">Finish the exam when you are done to record notes.</div>
+                    </div>
+                }
+                else if (Model.Next != null)
+                {
+                    <div class="sch-panel sch-next">
+                        <h2><i class="bi bi-lightning-charge-fill text-warning"></i> Up next</h2>
+                        <div class="who">@Model.Next.PatientName</div>
+                        <span class="when"><i class="bi bi-clock"></i> @Hm(Model.Next.AppointmentTime)</span>
+                        @if (!string.IsNullOrWhiteSpace(Model.Next.Notes))
+                        {
+                            <div class="sub">@Model.Next.Notes</div>
+                        }
+                    </div>
+                }
+
+                <div class="sch-panel">
+                    <h2><i class="bi bi-pie-chart text-primary"></i> Day overview</h2>
+                    <div class="sch-mini" title="Completed / in progress / upcoming">
+                        <i style="width:@((Model.Completed * 100.0 / total).ToString("0.#", inv))%;background:#12b76a"></i>
+                        <i style="width:@((Model.InProgress * 100.0 / total).ToString("0.#", inv))%;background:#f79009"></i>
+                        <i style="width:@((Model.Upcoming * 100.0 / total).ToString("0.#", inv))%;background:#0d6efd"></i>
+                    </div>
+                    <div class="sch-legend mb-3">
+                        <span style="--c:#12b76a">Completed @Model.Completed</span>
+                        <span style="--c:#f79009">In progress @Model.InProgress</span>
+                        <span style="--c:#0d6efd">Upcoming @Model.Upcoming</span>
+                    </div>
+                    <dl class="sch-kv mb-0">
+                        <dt>Working hours</dt>
+                        <dd>@(Model.IsDayOff || !Model.WorkStart.HasValue ? "Day off" : Hm(Model.WorkStart.Value) + " – " + Hm(Model.WorkEnd!.Value))</dd>
+                        <dt>Booked slots</dt>
+                        <dd>@Model.Total</dd>
+                        <dt>Free slots</dt>
+                        <dd>@Model.FreeSlots</dd>
+                        <dt>Canceled</dt>
+                        <dd>@Model.Canceled.Count</dd>
+                    </dl>
+                </div>
+
+                @if (Model.Canceled.Any())
+                {
+                    <div class="sch-panel">
+                        <h2><i class="bi bi-x-circle text-danger"></i> Canceled</h2>
+                        @foreach (var c in Model.Canceled)
+                        {
+                            <div class="sch-cancel">
+                                <s>@c.PatientName</s>
+                                <span class="text-muted">@Hm(c.AppointmentTime)</span>
+                            </div>
+                        }
+                    </div>
+                }
+
+                <a href="@Url.Action("Index", "WorkingHours", new { doctorId = routeDoctor })" class="ord-btn ord-btn-light justify-content-center sch-print-hide">
+                    <i class="bi bi-sliders"></i> Manage working hours
+                </a>
+            </aside>
+        </div>
+    }
+</div>
+
+@* ---------- Complete-exam modal ---------- *@
+<div class="modal fade" id="sch-complete-modal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0" style="border-radius:20px">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold"><i class="bi bi-check2-circle text-success"></i> Complete exam</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted small mb-2">Patient: <strong id="sch-modal-patient"></strong></p>
+                <label for="sch-modal-notes" class="form-label fw-semibold">Notes</label>
+                <textarea id="sch-modal-notes" class="form-control" rows="4" maxlength="1000" placeholder="Findings, diagnosis, next steps…"></textarea>
+                <div class="form-text"><span id="sch-modal-count">0</span>/1000</div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-success fw-semibold" id="sch-modal-save"><i class="bi bi-check2"></i> Save &amp; complete</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="sch-toasts" id="sch-toasts" aria-live="polite"></div>
+
+@section Scripts {
+    <script src="~/js/schedule.js" asp-append-version="true"></script>
+}

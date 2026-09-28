@@ -141,11 +141,14 @@
         </div>
         <nav aria-label="Appointments pagination">
             <ul class="pagination pagination-sm mb-0">
-                <li class="page-item @(Model.HasPreviousPage ? "" : "disabled")">
-                    <button type="button" class="page-link" onclick="goToAppointmentsPage(@(Model.PageNumber - 1))" @(Model.HasPreviousPage ? "" : "tabindex=\"-1\" aria-disabled=\"true\"")>
-                        <i class="bi bi-chevron-left"></i> Previous
-                    </button>
-                </li>
+                @if (Model.HasPreviousPage)
+                {
+                    <li class="page-item">
+                        <button type="button" class="page-link" onclick="goToAppointmentsPage(@(Model.PageNumber - 1))">
+                            <i class="bi bi-chevron-left"></i> Previous
+                        </button>
+                    </li>
+                }
 
                 @{
                     int windowStart = Math.Max(1, Model.PageNumber - 2);
@@ -178,11 +181,14 @@
                     <li class="page-item"><button type="button" class="page-link" onclick="goToAppointmentsPage(@Model.TotalPages)">@Model.TotalPages</button></li>
                 }
 
-                <li class="page-item @(Model.HasNextPage ? "" : "disabled")">
-                    <button type="button" class="page-link" onclick="goToAppointmentsPage(@(Model.PageNumber + 1))" @(Model.HasNextPage ? "" : "tabindex=\"-1\" aria-disabled=\"true\"")>
-                        Next <i class="bi bi-chevron-right"></i>
-                    </button>
-                </li>
+                @if (Model.HasNextPage)
+                {
+                    <li class="page-item">
+                        <button type="button" class="page-link" onclick="goToAppointmentsPage(@(Model.PageNumber + 1))">
+                            Next <i class="bi bi-chevron-right"></i>
+                        </button>
+                    </li>
+                }
             </ul>
         </nav>
     </div>

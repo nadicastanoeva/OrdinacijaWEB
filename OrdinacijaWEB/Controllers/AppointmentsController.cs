@@ -171,11 +171,17 @@ namespace OrdinacijaWEB.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Create()
+        public async Task<IActionResult> Create(int? doctorId, DateTime? date, string? time)
         {
-            await PopulateDropdownsAsync();
+            await PopulateDropdownsAsync(0, doctorId ?? 0);
             await LoadLockedPatientAsync();
-            return View();
+
+            var model = new AppointmentCreateViewModel();
+            if (doctorId is > 0) model.DoctorId = doctorId.Value;
+            if (date.HasValue && date.Value.Date >= DateTime.Today) model.AppointmentDate = date.Value.Date;
+            if (TimeSpan.TryParse(time, out var parsedTime)) model.AppointmentTime = parsedTime;
+
+            return View(model);
         }
 
         [HttpPost]
@@ -211,6 +217,15 @@ namespace OrdinacijaWEB.Controllers
                 (model.AppointmentDate == DateTime.Today && model.AppointmentTime < DateTime.Now.TimeOfDay))
             {
                 ModelState.AddModelError(nameof(model.AppointmentDate), "Appointment cannot be scheduled in the past.");
+                await PopulateDropdownsAsync(model.PatientId, model.DoctorId);
+                await LoadLockedPatientAsync();
+                return View(model);
+            }
+
+            var hoursError = await ValidateWithinWorkingHoursAsync(model.DoctorId, model.AppointmentDate, model.AppointmentTime);
+            if (hoursError != null)
+            {
+                ModelState.AddModelError(nameof(model.AppointmentTime), hoursError);
                 await PopulateDropdownsAsync(model.PatientId, model.DoctorId);
                 await LoadLockedPatientAsync();
                 return View(model);
@@ -312,6 +327,17 @@ namespace OrdinacijaWEB.Controllers
                 && original.AppointmentDate.Date == model.AppointmentDate.Date
                 && original.AppointmentTime == model.AppointmentTime;
 
+            if (!timeUnchanged && model.Status != "Canceled")
+            {
+                var hoursError = await ValidateWithinWorkingHoursAsync(model.DoctorId, model.AppointmentDate, model.AppointmentTime);
+                if (hoursError != null)
+                {
+                    ModelState.AddModelError(nameof(model.AppointmentTime), hoursError);
+                    await PopulateDropdownsAsync(model.PatientId, model.DoctorId);
+                    return View(model);
+                }
+            }
+
             if (!timeUnchanged)
             {
                 var occupiedTimes = await _repository.GetOccupiedSlotsAsync(model.DoctorId, model.AppointmentDate) ?? new List<string>();
@@ -384,6 +410,48 @@ namespace OrdinacijaWEB.Controllers
             return workDays.Contains(isoDay.ToString());
         }
 
+        private static readonly TimeSpan SlotLength = TimeSpan.FromMinutes(30);
+
+        private async Task<(bool isWorking, TimeSpan start, TimeSpan end)> GetWorkingWindowAsync(Doctor? doctor, int doctorId, DateTime date)
+        {
+            var (isDayOff, exceptionStart, exceptionEnd) = await GetExceptionForDateAsync(doctorId, date);
+
+            if (isDayOff)
+            {
+                return (false, TimeSpan.Zero, TimeSpan.Zero);
+            }
+
+            if (exceptionStart == null && !IsWorkingDay(doctor, date))
+            {
+                return (false, TimeSpan.Zero, TimeSpan.Zero);
+            }
+
+            var start = exceptionStart ?? doctor?.WorkStartTime ?? new TimeSpan(8, 0, 0);
+            var end = exceptionEnd ?? doctor?.WorkEndTime ?? new TimeSpan(16, 0, 0);
+            return (true, start, end);
+        }
+
+        private async Task<string?> ValidateWithinWorkingHoursAsync(int doctorId, DateTime date, TimeSpan time)
+        {
+            var doctors = await _repository.GetDoctorsAsync();
+            var doctor = doctors?.FirstOrDefault(d => d.Id == doctorId);
+
+            var (isWorking, start, end) = await GetWorkingWindowAsync(doctor, doctorId, date);
+
+            if (!isWorking)
+            {
+                return "The doctor does not work on the selected date.";
+            }
+
+            // Slot mora da zavrsi najkasno na krajot na rabotnoto vreme
+            if (time < start || time + SlotLength > end)
+            {
+                return $"The selected time is outside the doctor's working hours ({start.ToString(@"hh\:mm")} - {end.ToString(@"hh\:mm")}).";
+            }
+
+            return null;
+        }
+
         private async Task<(bool isDayOff, TimeSpan? startTime, TimeSpan? endTime)> GetExceptionForDateAsync(int doctorId, DateTime date)
         {
             var exceptions = await _workingHoursRepository.GetByDoctorAndRangeAsync(doctorId, date.Date, date.Date);
@@ -408,14 +476,8 @@ namespace OrdinacijaWEB.Controllers
             var doctors = await _repository.GetDoctorsAsync();
             var doctor = doctors?.FirstOrDefault(d => d.Id == doctorId);
 
-            var (isDayOff, exceptionStart, exceptionEnd) = await GetExceptionForDateAsync(doctorId, date);
-
-            if (isDayOff)
-            {
-                return Json(new List<object>());
-            }
-
-            if (exceptionStart == null && !IsWorkingDay(doctor, date))
+            var (isWorking, startTime, endTime) = await GetWorkingWindowAsync(doctor, doctorId, date);
+            if (!isWorking)
             {
                 return Json(new List<object>());
             }
@@ -423,13 +485,11 @@ namespace OrdinacijaWEB.Controllers
             var occupiedTimes = await _repository.GetOccupiedSlotsAsync(doctorId, date) ?? new List<string>();
 
             var allSlots = new List<object>();
-            var startTime = exceptionStart ?? doctor?.WorkStartTime ?? new TimeSpan(8, 0, 0);
-            var endTime = exceptionEnd ?? doctor?.WorkEndTime ?? new TimeSpan(16, 30, 0);
-            var interval = TimeSpan.FromMinutes(30);
             bool isToday = date.Date == DateTime.Today;
             var now = DateTime.Now.TimeOfDay;
 
-            for (var time = startTime; time <= endTime; time = time.Add(interval))
+            // Posledniot slot mora da zavrsi vo rabotnoto vreme (pri kraj 17:00 posleden e 16:30)
+            for (var time = startTime; time + SlotLength <= endTime; time = time.Add(SlotLength))
             {
                 string formattedTime = time.ToString(@"hh\:mm");
                 bool isOccupied = occupiedTimes.Contains(formattedTime);
@@ -567,7 +627,7 @@ namespace OrdinacijaWEB.Controllers
                 var startTime = exceptionStart ?? doctor.WorkStartTime;
                 var endTime = exceptionEnd ?? doctor.WorkEndTime;
 
-                for (var time = startTime; time < endTime; time = time.Add(interval))
+                for (var time = startTime; time + interval <= endTime; time = time.Add(interval))
                 {
                     string formattedTime = time.ToString(@"hh\:mm");
                     bool isPast = isToday && time < now;

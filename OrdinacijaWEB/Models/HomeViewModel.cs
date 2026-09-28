@@ -7,5 +7,7 @@ namespace OrdinacijaWEB.Models
         public List<AppointmentViewModel> UpcomingAppointments { get; set; } = new();
         public List<AppointmentViewModel> TodaysSchedule { get; set; } = new();
         public string? DoctorName { get; set; }
+        public int DoctorId { get; set; }
+        public bool LoadFailed { get; set; }
     }
 }

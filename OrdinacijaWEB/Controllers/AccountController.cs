@@ -1,7 +1,8 @@
-﻿using Microsoft.AspNetCore.Authentication;
+﻿using System.Net.Http.Json;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
-using System.Security.Claims;
 using OrdinacijaWEB.Models;
 
 namespace OrdinacijaWEB.Controllers
@@ -9,10 +10,12 @@ namespace OrdinacijaWEB.Controllers
     public class AccountController : Controller
     {
         private readonly HttpClient _httpClient;
+        private readonly ILogger<AccountController> _logger;
 
-        public AccountController(IHttpClientFactory httpClientFactory)
+        public AccountController(IHttpClientFactory httpClientFactory, ILogger<AccountController> logger)
         {
             _httpClient = httpClientFactory.CreateClient("OrdinacijaAPI");
+            _logger = logger;
         }
 
         [HttpGet]
@@ -28,11 +31,28 @@ namespace OrdinacijaWEB.Controllers
             if (!ModelState.IsValid)
                 return View(model);
 
-            var response = await _httpClient.PostAsJsonAsync("api/auth/login", new
+            HttpResponseMessage response;
+            try
             {
-                model.Username,
-                model.Password
-            });
+                response = await _httpClient.PostAsJsonAsync("api/auth/login", new
+                {
+                    model.Username,
+                    model.Password
+                });
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            {
+                _logger.LogError(ex, "Login failed: API is unreachable.");
+                ModelState.AddModelError(string.Empty, "The clinic server is not reachable right now. Please try again in a moment.");
+                return View(model);
+            }
+
+            if (response.StatusCode >= System.Net.HttpStatusCode.InternalServerError)
+            {
+                _logger.LogError("Login failed: API returned {Status}", (int)response.StatusCode);
+                ModelState.AddModelError(string.Empty, "The server had a problem while signing you in. Please try again shortly.");
+                return View(model);
+            }
 
             if (response.IsSuccessStatusCode)
             {
@@ -79,15 +99,32 @@ namespace OrdinacijaWEB.Controllers
             if (!ModelState.IsValid)
                 return View(model);
 
-            var response = await _httpClient.PostAsJsonAsync("api/auth/register/patient", new
+            HttpResponseMessage response;
+            try
             {
-                model.FirstName,
-                model.LastName,
-                model.Embg,
-                model.Phone,
-                model.Email,
-                model.Password
-            });
+                response = await _httpClient.PostAsJsonAsync("api/auth/register/patient", new
+                {
+                    model.FirstName,
+                    model.LastName,
+                    model.Embg,
+                    model.Phone,
+                    model.Email,
+                    model.Password
+                });
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            {
+                _logger.LogError(ex, "Registration failed: API is unreachable.");
+                ModelState.AddModelError(string.Empty, "The clinic server is not reachable right now. Please try again in a moment.");
+                return View(model);
+            }
+
+            if (response.StatusCode >= System.Net.HttpStatusCode.InternalServerError)
+            {
+                _logger.LogError("Registration failed: API returned {Status}", (int)response.StatusCode);
+                ModelState.AddModelError(string.Empty, "The server had a problem while processing your registration. Please try again shortly.");
+                return View(model);
+            }
 
             if (response.IsSuccessStatusCode)
             {
@@ -100,7 +137,9 @@ namespace OrdinacijaWEB.Controllers
             try
             {
                 var errorObj = await response.Content.ReadFromJsonAsync<Dictionary<string, string>>();
-                serverMessage = errorObj != null && errorObj.ContainsKey("message") ? errorObj["message"] : "Registration failed. Please check your details and try again.";
+                serverMessage = errorObj != null && errorObj.TryGetValue("message", out var message)
+                    ? message
+                    : "Registration failed. Please check your details and try again.";
             }
             catch
             {
@@ -111,6 +150,8 @@ namespace OrdinacijaWEB.Controllers
             return View(model);
         }
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Logout()
         {
             await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);

@@ -1,8 +1,9 @@
-﻿using Microsoft.Extensions.Configuration;
-using OrdinacijaWEB.Models;
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using OrdinacijaWEB.Models;
 
 namespace OrdinacijaWEB.Repositories
 {
@@ -10,10 +11,12 @@ namespace OrdinacijaWEB.Repositories
     {
         private readonly HttpClient _httpClient;
         private readonly JsonSerializerOptions _jsonOptions;
+        private readonly ILogger<AppointmentRepository> _logger;
 
-        public AppointmentRepository(HttpClient httpClient, IConfiguration configuration)
+        public AppointmentRepository(HttpClient httpClient, IConfiguration configuration, ILogger<AppointmentRepository> logger)
         {
             _httpClient = httpClient;
+            _logger = logger;
             var baseUrl = configuration["ApiSettings:BaseUrl"] ?? "http://localhost:5110/";
             _httpClient.BaseAddress = new Uri(baseUrl);
 
@@ -153,8 +156,9 @@ namespace OrdinacijaWEB.Repositories
                     InProgressCount = inProgressCount
                 };
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogWarning(ex, "AppointmentRepository call failed (API unreachable or returned an error).");
                 return new PagedResult<AppointmentViewModel>
                 {
                     Items = new List<AppointmentViewModel>(),
@@ -171,8 +175,9 @@ namespace OrdinacijaWEB.Repositories
             {
                 return await GetFilteredQueryAsync(filter);
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogWarning(ex, "AppointmentRepository call failed (API unreachable or returned an error).");
                 return new List<AppointmentViewModel>();
             }
         }
@@ -184,8 +189,9 @@ namespace OrdinacijaWEB.Repositories
                 return await _httpClient.GetFromJsonAsync<IEnumerable<Patient>>("api/patients", _jsonOptions)
                        ?? new List<Patient>();
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogWarning(ex, "AppointmentRepository call failed (API unreachable or returned an error).");
                 return new List<Patient>();
             }
         }
@@ -197,8 +203,9 @@ namespace OrdinacijaWEB.Repositories
                 var response = await _httpClient.PostAsJsonAsync("api/appointments", model);
                 return response.IsSuccessStatusCode;
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogWarning(ex, "AppointmentRepository call failed (API unreachable or returned an error).");
                 return false;
             }
         }
@@ -210,8 +217,9 @@ namespace OrdinacijaWEB.Repositories
                 var response = await _httpClient.DeleteAsync($"api/appointments/{id}");
                 return response.IsSuccessStatusCode;
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogWarning(ex, "AppointmentRepository call failed (API unreachable or returned an error).");
                 return false;
             }
         }
@@ -223,8 +231,9 @@ namespace OrdinacijaWEB.Repositories
                 return await _httpClient.GetFromJsonAsync<IEnumerable<Doctor>>("api/doctors", _jsonOptions)
                        ?? new List<Doctor>();
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogWarning(ex, "AppointmentRepository call failed (API unreachable or returned an error).");
                 return new List<Doctor>();
             }
         }
@@ -252,8 +261,9 @@ namespace OrdinacijaWEB.Repositories
                 var response = await _httpClient.PostAsJsonAsync("api/patients", patient);
                 return response.IsSuccessStatusCode;
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogWarning(ex, "AppointmentRepository call failed (API unreachable or returned an error).");
                 return false;
             }
         }
@@ -286,8 +296,9 @@ namespace OrdinacijaWEB.Repositories
 
                 return app;
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogWarning(ex, "AppointmentRepository call failed (API unreachable or returned an error).");
                 return null;
             }
         }
@@ -306,7 +317,7 @@ namespace OrdinacijaWEB.Repositories
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"Exception in UpdateAsync: {ex.Message}");
+                _logger.LogWarning(ex, "AppointmentRepository call failed (API unreachable or returned an error).");
                 return false;
             }
         }
@@ -328,9 +339,59 @@ namespace OrdinacijaWEB.Repositories
                 }
                 return new List<string>();
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogWarning(ex, "AppointmentRepository call failed (API unreachable or returned an error).");
                 return new List<string>();
+            }
+        }
+
+        public async Task<List<AppointmentViewModel>> GetDailyScheduleAsync(int doctorId, DateTime date, CancellationToken ct = default)
+        {
+            try
+            {
+                var url = $"api/appointments/schedule?doctorId={doctorId}&date={date:yyyy-MM-dd}";
+                var items = await _httpClient.GetFromJsonAsync<List<AppointmentViewModel>>(url, _jsonOptions, ct)
+                            ?? new List<AppointmentViewModel>();
+                var patients = (await GetPatientsAsync()).Where(p => p.Id.HasValue)
+                    .GroupBy(p => p.Id!.Value).ToDictionary(g => g.Key, g => g.First());
+                foreach (var item in items)
+                {
+                    if (patients.TryGetValue(item.PatientId, out var patient))
+                    {
+                        item.PatientName = !string.IsNullOrWhiteSpace(patient.FirstName)
+                            ? $"{patient.FirstName} {patient.LastName}".Trim()
+                            : $"Patient #{patient.Id}";
+                        item.PatientPhone = patient.Phone;
+                    }
+                    else
+                    {
+                        item.PatientName = item.PatientId > 0 ? $"Patient #{item.PatientId}" : "N/A";
+                    }
+                }
+                return items.OrderBy(i => i.AppointmentTime).ToList();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "AppointmentRepository call failed (API unreachable or returned an error).");
+                return new List<AppointmentViewModel>();
+            }
+        }
+
+        public async Task<Doctor?> GetDoctorByIdAsync(int id, CancellationToken ct = default)
+        {
+            try
+            {
+                var response = await _httpClient.GetAsync($"api/doctors/{id}", ct);
+                if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                    return null;
+                response.EnsureSuccessStatusCode();
+                return await response.Content.ReadFromJsonAsync<Doctor>(_jsonOptions, ct);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "AppointmentRepository call failed (API unreachable or returned an error).");
+                return null;
             }
         }
     }
