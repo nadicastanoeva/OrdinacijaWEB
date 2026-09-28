@@ -59,46 +59,59 @@
                                     }
                                 </td>
                                 <td class="text-end pe-4">
-                                    <div class="btn-group btn-group-sm">
-                                        @if (isStaff)
+                                    @{
+                                        bool isScheduled = item.Status == "Scheduled";
+                                        bool isInProgress = item.Status == "InProgress" || item.Status == "In Progress";
+                                        bool isClosed = item.Status == "Completed" || item.Status == "Canceled";
+                                        string safePatient = System.Net.WebUtility.HtmlEncode(item.PatientName ?? "").Replace("'", "\\'");
+                                    }
+                                    <div class="ord-actions">
+                                        @if (isStaff && isScheduled)
                                         {
-                                            @if (item.Status == "Scheduled")
-                                            {
-                                                <button type="button" onclick="startExam(@item.Id)" class="btn btn-outline-primary" title="Start Exam">
-                                                    <i class="bi bi-play-fill"></i> Start
-                                                </button>
-                                            }
-
-                                            @if (item.Status == "InProgress" || item.Status == "In Progress")
-                                            {
-                                                <button type="button" onclick="openCompleteExamModal(@item.Id, '@Html.Raw(Html.Encode(item.PatientName).Replace("'", "\\'"))')" class="btn btn-outline-success" title="Complete Exam">
-                                                    <i class="bi bi-check-lg"></i> Complete
-                                                </button>
-                                            }
-
-                                            @if (item.Status != "Completed" && item.Status != "Canceled")
-                                            {
-                                                <a asp-controller="MedicalRecord" asp-action="Create"
-                                                   asp-route-appointmentId="@item.Id"
-                                                   class="btn btn-outline-primary" title="Medical Record / Examine">
-                                                    <i class="bi bi-file-earmark-medical"></i> Examine
-                                                </a>
-                                            }
-
-                                            <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-outline-warning" title="Edit / Reschedule">
-                                                <i class="bi bi-pencil"></i> Edit
-                                            </a>
+                                            <button type="button" onclick="startExam(@item.Id, '@Html.Raw(safePatient)', '@item.AppointmentDate.ToString("yyyy-MM-dd")', '@item.AppointmentTime')" class="ord-act-primary ord-act-start" title="Start Exam">
+                                                <i class="bi bi-play-fill"></i> Start
+                                            </button>
                                         }
 
-                                        <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-outline-info" title="Details">
-                                            <i class="bi bi-eye"></i> Details
+                                        @if (isStaff && isInProgress)
+                                        {
+                                            <button type="button" onclick="openCompleteExamModal(@item.Id, '@Html.Raw(safePatient)')" class="ord-act-primary ord-act-complete" title="Complete Exam">
+                                                <i class="bi bi-check2-circle"></i> Complete
+                                            </button>
+                                        }
+
+                                        <a asp-action="Details" asp-route-id="@item.Id" class="ord-act-icon" title="Details">
+                                            <i class="bi bi-eye"></i>
                                         </a>
 
                                         @if (isStaff)
                                         {
-                                            <button type="button" onclick="deleteAppointment(@item.Id)" class="btn btn-outline-danger" title="Delete">
-                                                <i class="bi bi-trash"></i> Delete
-                                            </button>
+                                            <div class="dropdown">
+                                                <button class="ord-act-icon" type="button" data-bs-toggle="dropdown" data-bs-strategy="fixed" aria-expanded="false" title="More actions">
+                                                    <i class="bi bi-three-dots"></i>
+                                                </button>
+                                                <ul class="dropdown-menu dropdown-menu-end ord-act-menu">
+                                                    @if (!isClosed)
+                                                    {
+                                                        <li>
+                                                            <a class="dropdown-item" asp-controller="MedicalRecord" asp-action="Create" asp-route-appointmentId="@item.Id">
+                                                                <i class="bi bi-file-earmark-medical text-primary"></i> Examine
+                                                            </a>
+                                                        </li>
+                                                    }
+                                                    <li>
+                                                        <a class="dropdown-item" asp-action="Edit" asp-route-id="@item.Id">
+                                                            <i class="bi bi-pencil text-warning"></i> Edit / Reschedule
+                                                        </a>
+                                                    </li>
+                                                    <li><hr class="dropdown-divider" /></li>
+                                                    <li>
+                                                        <button type="button" class="dropdown-item text-danger" onclick="deleteAppointment(@item.Id, '@Html.Raw(safePatient)', '@item.AppointmentDate.ToString("yyyy-MM-dd")', '@item.AppointmentTime')">
+                                                            <i class="bi bi-trash"></i> Delete
+                                                        </button>
+                                                    </li>
+                                                </ul>
+                                            </div>
                                         }
                                     </div>
                                 </td>

@@ -155,6 +155,7 @@
                 }
 
                 <form asp-action="Login" method="post">
+                    @Html.AntiForgeryToken()
                     <div asp-validation-summary="ModelOnly" class="text-danger mb-3 small"></div>
 
                     <div class="mb-3">

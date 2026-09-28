@@ -5,7 +5,7 @@ using OrdinacijaWEB.Models;
 
 namespace OrdinacijaWEB.Controllers
 {
-    [Authorize]
+    [Authorize(Roles = "Doctor,Administrator")]
     public class DoctorsController : Controller
     {
         private readonly HttpClient _httpClient;

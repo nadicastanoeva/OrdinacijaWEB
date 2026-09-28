@@ -22,6 +22,7 @@ namespace OrdinacijaWEB.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Login(LoginViewModel model)
         {
             if (!ModelState.IsValid)
@@ -72,6 +73,7 @@ namespace OrdinacijaWEB.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Register(PatientRegisterViewModel model)
         {
             if (!ModelState.IsValid)
