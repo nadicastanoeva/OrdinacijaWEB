@@ -9,7 +9,7 @@ namespace OrdinacijaWEB.Controllers
     [Authorize(Roles = "Doctor,Administrator")]
     public class ScheduleController : Controller
     {
-        private static readonly TimeSpan SlotLength = TimeSpan.FromMinutes(30);  
+        private static readonly TimeSpan SlotLength = TimeSpan.FromMinutes(30);
 
         private readonly IAppointmentRepository _appointments;
         private readonly IDoctorWorkingHoursRepository _workingHours;
@@ -87,10 +87,8 @@ namespace OrdinacijaWEB.Controllers
                 return DoctorMatcher.FindByUsername(doctors, User.Identity?.Name)?.Id ?? 0;
             }
 
-            if (requestedId is > 0)
-                return requestedId.Value;
-
-            return doctors.OrderBy(d => d.FullName).FirstOrDefault()?.Id ?? 0;
+            // Administrator must explicitly pick a doctor - no automatic default.
+            return requestedId is > 0 ? requestedId.Value : 0;
         }
 
         private static HashSet<int> ParseWorkDays(string? raw)

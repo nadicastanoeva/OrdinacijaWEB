@@ -1,21 +1,21 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
+using OrdinacijaWEB.Handlers;
 using OrdinacijaWEB.Repositories;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container
 builder.Services.AddControllersWithViews();
 
-// 1. Register HttpClient for OrdinacijaAPI (used in AccountController)
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddTransient<UserContextHandler>();
+
 builder.Services.AddHttpClient("OrdinacijaAPI", client =>
 {
-    client.BaseAddress = new Uri("http://localhost:5110/"); 
-});
+    client.BaseAddress = new Uri("http://localhost:5110/");
+}).AddHttpMessageHandler<UserContextHandler>();
 
-// 2. Register typed HttpClient for Repositories
-builder.Services.AddHttpClient<IAppointmentRepository, AppointmentRepository>();
+builder.Services.AddHttpClient<IAppointmentRepository, AppointmentRepository>().AddHttpMessageHandler<UserContextHandler>();
 
-// 3. Register Cookie Authentication
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
@@ -24,16 +24,16 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
     });
 
-builder.Services.AddHttpClient<IMedicalRecordRepository, MedicalRecordRepository>();
-builder.Services.AddHttpClient<IDoctorWorkingHoursRepository, DoctorWorkingHoursRepository>();
+builder.Services.AddHttpClient<IMedicalRecordRepository, MedicalRecordRepository>().AddHttpMessageHandler<UserContextHandler>();
+builder.Services.AddHttpClient<IDoctorWorkingHoursRepository, DoctorWorkingHoursRepository>().AddHttpMessageHandler<UserContextHandler>();
 builder.Services.AddHttpClient<INotificationRepository, NotificationRepository>(client =>
 {
     client.BaseAddress = new Uri("http://localhost:5110/");
-});
+}).AddHttpMessageHandler<UserContextHandler>();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline
+
 app.UseExceptionHandler("/Home/Error");
 if (!app.Environment.IsDevelopment())
 {
@@ -47,7 +47,6 @@ app.UseStaticFiles();
 
 app.UseRouting();
 
-// Order is crucial: Authentication MUST be before Authorization
 app.UseAuthentication();
 app.UseAuthorization();
 

@@ -110,6 +110,10 @@
             <form method="get" asp-action="Day">
                 <input type="hidden" name="date" value="@Model.Date.ToString("yyyy-MM-dd")" />
                 <select name="doctorId" class="sch-doctor-select" onchange="this.form.submit()" aria-label="Doctor">
+                    @if (Model.DoctorId <= 0)
+                    {
+                        <option value="" selected disabled>— Select a doctor —</option>
+                    }
                     @foreach (var d in Model.Doctors)
                     {
                         <option value="@d.Id" selected="@(d.Id == Model.DoctorId)">Dr. @(d.Name + (string.IsNullOrWhiteSpace(d.Specialty) ? "" : " · " + d.Specialty))</option>
@@ -124,7 +128,14 @@
         <div class="sch-panel sch-empty">
             <div class="orb"><i class="bi bi-person-x"></i></div>
             <h3>No doctor selected</h3>
-            <p>We could not link your account to a doctor profile. Ask an administrator to check your account, or pick a doctor above if you are an administrator.</p>
+            @if (Model.CanPickDoctor)
+            {
+                <p>Choose a doctor from the dropdown above to view their schedule.</p>
+            }
+            else
+            {
+                <p>We could not link your account to a doctor profile. Ask an administrator to check your account.</p>
+            }
         </div>
     }
     else
