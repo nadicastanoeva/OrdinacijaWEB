@@ -28,7 +28,7 @@
     public class AuditLogViewModel
     {
         public string? Entity { get; set; }
-        public string? Action { get; set; }
+        public string? ActionType { get; set; }
         public string? Username { get; set; }
         public DateTime? From { get; set; }
         public DateTime? To { get; set; }

@@ -22,7 +22,7 @@ namespace OrdinacijaWEB.Controllers
 
             var qs = new List<string> { $"page={filter.Page}", $"pageSize={filter.PageSize}" };
             if (!string.IsNullOrWhiteSpace(filter.Entity)) qs.Add("entity=" + Uri.EscapeDataString(filter.Entity));
-            if (!string.IsNullOrWhiteSpace(filter.Action)) qs.Add("action=" + Uri.EscapeDataString(filter.Action));
+            if (!string.IsNullOrWhiteSpace(filter.ActionType)) qs.Add("action=" + Uri.EscapeDataString(filter.ActionType));
             if (!string.IsNullOrWhiteSpace(filter.Username)) qs.Add("username=" + Uri.EscapeDataString(filter.Username));
             if (filter.From.HasValue) qs.Add("from=" + filter.From.Value.ToString("yyyy-MM-dd"));
             if (filter.To.HasValue) qs.Add("to=" + filter.To.Value.ToString("yyyy-MM-dd"));

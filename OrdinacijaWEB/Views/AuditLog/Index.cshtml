@@ -6,6 +6,7 @@
         "CREATE" => "bg-success",
         "UPDATE" => "bg-warning text-dark",
         "DELETE" => "bg-danger",
+        "SOFT_DELETE" => "bg-danger-subtle text-danger border border-danger-subtle",
         _ => "bg-secondary"
     };
 }
@@ -30,11 +31,11 @@
             </div>
             <div class="col-md-2">
                 <label class="form-label small fw-semibold">Action</label>
-                <select name="Action" class="form-select form-select-sm">
+                <select name="ActionType" class="form-select form-select-sm">
                     <option value="">All</option>
-                    @foreach (var a in new[] { "CREATE", "UPDATE", "DELETE" })
+                    @foreach (var a in new[] { "CREATE", "UPDATE", "DELETE", "SOFT_DELETE" })
                     {
-                        <option value="@a" selected="@(Model.Action == a)">@a</option>
+                        <option value="@a" selected="@(Model.ActionType == a)">@a</option>
                     }
                 </select>
             </div>
@@ -113,10 +114,10 @@
             <span class="small text-muted">@Model.Result.TotalCount entries &middot; page @Model.Page of @Model.TotalPages</span>
             <ul class="pagination pagination-sm mb-0">
                 <li class="page-item @(Model.Page <= 1 ? "disabled" : "")">
-                    <a class="page-link" asp-action="Index" asp-route-page="@(Model.Page - 1)" asp-route-entity="@Model.Entity" asp-route-action="@Model.Action" asp-route-username="@Model.Username" asp-route-from="@Model.From?.ToString("yyyy-MM-dd")" asp-route-to="@Model.To?.ToString("yyyy-MM-dd")">Previous</a>
+                    <a class="page-link" asp-action="Index" asp-route-page="@(Model.Page - 1)" asp-route-entity="@Model.Entity" asp-route-actiontype="@Model.ActionType" asp-route-username="@Model.Username" asp-route-from="@Model.From?.ToString("yyyy-MM-dd")" asp-route-to="@Model.To?.ToString("yyyy-MM-dd")">Previous</a>
                 </li>
                 <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")">
-                    <a class="page-link" asp-action="Index" asp-route-page="@(Model.Page + 1)" asp-route-entity="@Model.Entity" asp-route-action="@Model.Action" asp-route-username="@Model.Username" asp-route-from="@Model.From?.ToString("yyyy-MM-dd")" asp-route-to="@Model.To?.ToString("yyyy-MM-dd")">Next</a>
+                    <a class="page-link" asp-action="Index" asp-route-page="@(Model.Page + 1)" asp-route-entity="@Model.Entity" asp-route-actiontype="@Model.ActionType" asp-route-username="@Model.Username" asp-route-from="@Model.From?.ToString("yyyy-MM-dd")" asp-route-to="@Model.To?.ToString("yyyy-MM-dd")">Next</a>
                 </li>
             </ul>
         </nav>
