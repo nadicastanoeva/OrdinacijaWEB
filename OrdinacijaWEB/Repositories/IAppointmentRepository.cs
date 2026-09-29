@@ -17,5 +17,8 @@ namespace OrdinacijaWEB.Repositories
         Task<List<string>> GetOccupiedSlotsAsync(int doctorId, DateTime date, int? ignoreAppointmentId = null);
         Task<List<AppointmentViewModel>> GetDailyScheduleAsync(int doctorId, DateTime date, CancellationToken ct = default);
         Task<Doctor?> GetDoctorByIdAsync(int id, CancellationToken ct = default);
+        Task<List<AppointmentViewModel>> GetDeletedAsync();
+        Task<bool> RestoreAsync(int id);
+        Task<bool> PermanentDeleteAsync(int id);
     }
 }

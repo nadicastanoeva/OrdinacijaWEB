@@ -6,7 +6,9 @@
         "CREATE" => "bg-success",
         "UPDATE" => "bg-warning text-dark",
         "DELETE" => "bg-danger",
+        "HARD_DELETE" => "bg-danger",
         "SOFT_DELETE" => "bg-danger-subtle text-danger border border-danger-subtle",
+        "RESTORE" => "bg-info text-dark",
         _ => "bg-secondary"
     };
 }
@@ -33,7 +35,7 @@
                 <label class="form-label small fw-semibold">Action</label>
                 <select name="ActionType" class="form-select form-select-sm">
                     <option value="">All</option>
-                    @foreach (var a in new[] { "CREATE", "UPDATE", "DELETE", "SOFT_DELETE" })
+                    @foreach (var a in new[] { "CREATE", "UPDATE", "DELETE", "SOFT_DELETE", "RESTORE", "HARD_DELETE" })
                     {
                         <option value="@a" selected="@(Model.ActionType == a)">@a</option>
                     }

@@ -15,7 +15,6 @@
 <hr />
 
 <div class="row g-4">
-    <!-- Информации за пациентот -->
     <div class="col-lg-4">
         <div class="card border-0 shadow-sm rounded-3">
             <div class="card-body">
@@ -63,6 +62,10 @@
                                     <th>Anamnesis</th>
                                     <th>Diagnosis</th>
                                     <th>Therapy</th>
+                                    @if (User.IsInRole("Administrator"))
+                                    {
+                                        <th class="text-end pe-3">Actions</th>
+                                    }
                                 </tr>
                             </thead>
                             <tbody>
@@ -76,6 +79,17 @@
                                         <td>@rec.Anamnesis</td>
                                         <td><span class="badge bg-warning text-dark">@rec.Diagnosis</span></td>
                                         <td>@rec.Therapy</td>
+                                        @if (User.IsInRole("Administrator"))
+                                        {
+                                            <td class="text-end pe-3">
+                                                <form asp-controller="MedicalRecord" asp-action="Delete" asp-route-id="@rec.Id" asp-route-patientId="@rec.PatientId" method="post" class="d-inline" onsubmit="return confirm('Delete this medical record?');">
+                                                    @Html.AntiForgeryToken()
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger">
+                                                        <i class="bi bi-trash"></i> Delete
+                                                    </button>
+                                                </form>
+                                            </td>
+                                        }
                                     </tr>
                                 }
                             </tbody>

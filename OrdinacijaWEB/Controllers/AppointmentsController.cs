@@ -374,6 +374,43 @@ namespace OrdinacijaWEB.Controllers
             }
             return Json(new { success = false, message = "An error occurred while deleting the appointment." });
         }
+        [HttpGet]
+        [Authorize(Roles = "Administrator")]
+        public async Task<IActionResult> Deleted()
+        {
+            var items = await _repository.GetDeletedAsync();
+            return View(items);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Administrator")]
+        public async Task<IActionResult> Restore(int id)
+        {
+            bool success = await _repository.RestoreAsync(id);
+
+            if (success)
+                TempData["Success"] = "Appointment restored successfully.";
+            else
+                TempData["Error"] = "Error restoring appointment. The time slot may already be taken.";
+
+            return RedirectToAction(nameof(Deleted));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Administrator")]
+        public async Task<IActionResult> PermanentDelete(int id)
+        {
+            bool success = await _repository.PermanentDeleteAsync(id);
+
+            if (success)
+                TempData["Success"] = "Appointment permanently deleted.";
+            else
+                TempData["Error"] = "Error permanently deleting appointment.";
+
+            return RedirectToAction(nameof(Deleted));
+        }
 
         [HttpGet]
         public async Task<IActionResult> SearchPatients(string term)

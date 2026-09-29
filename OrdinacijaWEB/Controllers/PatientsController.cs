@@ -100,6 +100,41 @@ namespace OrdinacijaWEB.Controllers
             return RedirectToAction(nameof(Index));
         }
 
+        [Authorize(Roles = "Administrator")]
+        public async Task<IActionResult> Deleted()
+        {
+            var patients = await _httpClient.GetFromJsonAsync<List<Patient>>("api/patients/deleted");
+            return View(patients ?? new List<Patient>());
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Administrator")]
+        public async Task<IActionResult> Restore(int id)
+        {
+            var response = await _httpClient.PostAsync($"api/patients/{id}/restore", null);
+            if (response.StatusCode == System.Net.HttpStatusCode.Conflict)
+                TempData["Error"] = "Cannot restore: an active patient with the same EMBG already exists.";
+            else if (!response.IsSuccessStatusCode)
+                TempData["Error"] = "Error restoring patient.";
+            else
+                TempData["Success"] = "Patient restored successfully.";
+            return RedirectToAction(nameof(Deleted));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Administrator")]
+        public async Task<IActionResult> PermanentDelete(int id)
+        {
+            var response = await _httpClient.DeleteAsync($"api/patients/{id}/permanent");
+            if (response.IsSuccessStatusCode)
+                TempData["Success"] = "Patient permanently deleted.";
+            else
+                TempData["Error"] = "Error permanently deleting patient.";
+            return RedirectToAction(nameof(Deleted));
+        }
+
         [HttpGet]
         public async Task<IActionResult> CheckEmbg(string embg, int? excludeId)
         {

@@ -103,5 +103,56 @@ namespace OrdinacijaWEB.Repositories
             if (doctorId.HasValue) parts.Add($"doctorId={doctorId.Value}");
             return parts.Count > 0 ? "?" + string.Join("&", parts) : string.Empty;
         }
+        public async Task<List<NotificationViewModel>> GetDeletedAsync()
+        {
+            try
+            {
+                var result = await _httpClient.GetFromJsonAsync<List<NotificationViewModel>>("api/notifications/deleted");
+                return result ?? new List<NotificationViewModel>();
+            }
+            catch
+            {
+                return new List<NotificationViewModel>();
+            }
+        }
+
+        public async Task<bool> SoftDeleteAsync(int id)
+        {
+            try
+            {
+                var response = await _httpClient.DeleteAsync($"api/notifications/{id}");
+                return response.IsSuccessStatusCode;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public async Task<bool> RestoreAsync(int id)
+        {
+            try
+            {
+                var response = await _httpClient.PostAsync($"api/notifications/{id}/restore", null);
+                return response.IsSuccessStatusCode;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public async Task<bool> PermanentDeleteAsync(int id)
+        {
+            try
+            {
+                var response = await _httpClient.DeleteAsync($"api/notifications/{id}/permanent");
+                return response.IsSuccessStatusCode;
+            }
+            catch
+            {
+                return false;
+            }
+        }
     }
 }

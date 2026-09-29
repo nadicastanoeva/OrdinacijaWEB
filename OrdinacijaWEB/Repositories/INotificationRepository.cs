@@ -10,5 +10,9 @@ namespace OrdinacijaWEB.Repositories
         Task<int> GetUnreadCountAsync(int? userId, int? patientId, int? doctorId);
         Task<bool> MarkAsReadAsync(int id);
         Task<bool> MarkAllAsReadAsync(int? userId, int? patientId, int? doctorId);
+        Task<List<NotificationViewModel>> GetDeletedAsync();
+        Task<bool> SoftDeleteAsync(int id);
+        Task<bool> RestoreAsync(int id);
+        Task<bool> PermanentDeleteAsync(int id);
     }
 }

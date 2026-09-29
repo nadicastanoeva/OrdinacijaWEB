@@ -125,5 +125,52 @@ namespace OrdinacijaWEB.Controllers
             bool success = await _workingHoursRepository.DeleteAsync(doctorId, workDate);
             return Json(new { success });
         }
+
+        [HttpGet]
+        [Authorize(Roles = "Administrator")]
+        public async Task<IActionResult> Deleted(int doctorId)
+        {
+            if (doctorId <= 0)
+            {
+                return RedirectToAction(nameof(Index));
+            }
+
+            var doctor = await _httpClient.GetFromJsonAsync<Doctor>($"api/doctors/{doctorId}");
+            ViewBag.DoctorId = doctorId;
+            ViewBag.DoctorName = doctor != null ? $"{doctor.FirstName} {doctor.LastName}".Trim() : $"Doctor #{doctorId}";
+
+            var items = await _workingHoursRepository.GetDeletedAsync(doctorId);
+            return View(items);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Administrator")]
+        public async Task<IActionResult> Restore(int id, int doctorId)
+        {
+            bool success = await _workingHoursRepository.RestoreAsync(id);
+
+            if (success)
+                TempData["Success"] = "Working hours exception restored.";
+            else
+                TempData["Error"] = "Error restoring working hours exception.";
+
+            return RedirectToAction(nameof(Deleted), new { doctorId });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Administrator")]
+        public async Task<IActionResult> PermanentDelete(int id, int doctorId)
+        {
+            bool success = await _workingHoursRepository.PermanentDeleteAsync(id);
+
+            if (success)
+                TempData["Success"] = "Working hours exception permanently deleted.";
+            else
+                TempData["Error"] = "Error permanently deleting working hours exception.";
+
+            return RedirectToAction(nameof(Deleted), new { doctorId });
+        }
     }
 }

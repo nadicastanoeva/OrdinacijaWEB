@@ -125,5 +125,58 @@ namespace OrdinacijaWEB.Controllers
 
             return RedirectToAction(nameof(Index));
         }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Administrator")]
+        public async Task<IActionResult> Delete(int id)
+        {
+            bool success = await _notificationRepository.SoftDeleteAsync(id);
+
+            if (success)
+                TempData["Success"] = "Notification deleted.";
+            else
+                TempData["Error"] = "Error deleting notification.";
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        [HttpGet]
+        [Authorize(Roles = "Administrator")]
+        public async Task<IActionResult> Deleted()
+        {
+            var notifications = await _notificationRepository.GetDeletedAsync();
+            return View(notifications);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Administrator")]
+        public async Task<IActionResult> Restore(int id)
+        {
+            bool success = await _notificationRepository.RestoreAsync(id);
+
+            if (success)
+                TempData["Success"] = "Notification restored successfully.";
+            else
+                TempData["Error"] = "Error restoring notification.";
+
+            return RedirectToAction(nameof(Deleted));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Administrator")]
+        public async Task<IActionResult> PermanentDelete(int id)
+        {
+            bool success = await _notificationRepository.PermanentDeleteAsync(id);
+
+            if (success)
+                TempData["Success"] = "Notification permanently deleted.";
+            else
+                TempData["Error"] = "Error permanently deleting notification.";
+
+            return RedirectToAction(nameof(Deleted));
+        }
     }
 }

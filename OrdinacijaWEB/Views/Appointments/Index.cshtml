@@ -367,6 +367,12 @@
             <button type="button" onclick="printAppointments()" class="btn btn-outline-danger shadow-sm fw-semibold">
                 <i class="bi bi-file-earmark-pdf me-1"></i> Print / PDF
             </button>
+            @if (User.IsInRole("Administrator"))
+            {
+                <a asp-action="Deleted" class="btn btn-outline-secondary shadow-sm fw-semibold">
+                    <i class="bi bi-trash3 me-1"></i> Deleted Appointments
+                </a>
+            }
             <a asp-action="Create" class="btn btn-primary shadow-sm fw-semibold">
                 <i class="bi bi-plus-circle-fill me-1"></i> New Appointment
             </a>
@@ -686,7 +692,7 @@
                 title: 'Delete appointment?',
                 patient: patient,
                 when: date + '  ·  ' + time,
-                hint: 'This action cannot be undone.',
+                hint: 'The appointment will be moved to Deleted Appointments.',
                 okText: 'Yes, delete',
                 onConfirm: function (done) {
                     $.post('@Url.Action("Delete", "Appointments")', { id: id }, function (response) {

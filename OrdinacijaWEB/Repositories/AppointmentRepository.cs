@@ -394,5 +394,75 @@ namespace OrdinacijaWEB.Repositories
                 return null;
             }
         }
+
+        public async Task<List<AppointmentViewModel>> GetDeletedAsync()
+        {
+            try
+            {
+                var appointments = await _httpClient.GetFromJsonAsync<List<AppointmentViewModel>>("api/appointments/deleted", _jsonOptions)
+                                   ?? new List<AppointmentViewModel>();
+
+                var doctors = (await GetDoctorsAsync())
+                    .GroupBy(d => d.Id)
+                    .ToDictionary(g => g.Key, g => g.First());
+
+                var patients = (await GetPatientsAsync())
+                    .Where(p => p.Id.HasValue)
+                    .GroupBy(p => p.Id!.Value)
+                    .ToDictionary(g => g.Key, g => g.First());
+
+                foreach (var app in appointments)
+                {
+                    if (doctors.TryGetValue(app.DoctorId, out var doc))
+                    {
+                        app.DoctorName = $"{doc.FirstName} {doc.LastName}".Trim();
+                        app.Specialty = doc.Specialty ?? string.Empty;
+                    }
+                    else
+                    {
+                        app.DoctorName = $"Doctor #{app.DoctorId}";
+                    }
+
+                    app.PatientName = patients.TryGetValue(app.PatientId, out var pat)
+                        ? $"{pat.FirstName} {pat.LastName}".Trim()
+                        : $"Patient #{app.PatientId}";
+                }
+
+                return appointments;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "AppointmentRepository call failed (API unreachable or returned an error).");
+                return new List<AppointmentViewModel>();
+            }
+        }
+
+        public async Task<bool> RestoreAsync(int id)
+        {
+            try
+            {
+                var response = await _httpClient.PostAsync($"api/appointments/{id}/restore", null);
+                return response.IsSuccessStatusCode;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "AppointmentRepository call failed (API unreachable or returned an error).");
+                return false;
+            }
+        }
+
+        public async Task<bool> PermanentDeleteAsync(int id)
+        {
+            try
+            {
+                var response = await _httpClient.DeleteAsync($"api/appointments/{id}/permanent");
+                return response.IsSuccessStatusCode;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "AppointmentRepository call failed (API unreachable or returned an error).");
+                return false;
+            }
+        }
     }
 }

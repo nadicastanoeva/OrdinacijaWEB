@@ -51,5 +51,57 @@ namespace OrdinacijaWEB.Repositories
                 return false;
             }
         }
+
+        public async Task<List<MedicalRecordViewModel>> GetDeletedAsync()
+        {
+            try
+            {
+                return await _httpClient.GetFromJsonAsync<List<MedicalRecordViewModel>>("api/medicalrecord/deleted")
+                       ?? new List<MedicalRecordViewModel>();
+            }
+            catch
+            {
+                return new List<MedicalRecordViewModel>();
+            }
+        }
+
+        public async Task<bool> SoftDeleteAsync(int id)
+        {
+            try
+            {
+                var response = await _httpClient.DeleteAsync($"api/medicalrecord/{id}");
+                return response.IsSuccessStatusCode;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public async Task<bool> RestoreAsync(int id)
+        {
+            try
+            {
+                var response = await _httpClient.PostAsync($"api/medicalrecord/{id}/restore", null);
+                return response.IsSuccessStatusCode;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public async Task<bool> PermanentDeleteAsync(int id)
+        {
+            try
+            {
+                var response = await _httpClient.DeleteAsync($"api/medicalrecord/{id}/permanent");
+                return response.IsSuccessStatusCode;
+            }
+            catch
+            {
+                return false;
+            }
+        }
     }
 }

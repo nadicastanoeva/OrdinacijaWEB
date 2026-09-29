@@ -14,9 +14,14 @@
         </div>
         @if (User.IsInRole("Administrator"))
         {
-            <a asp-action="Create" class="btn btn-primary shadow-sm fw-semibold">
-                <i class="bi bi-plus-circle-fill me-1"></i> New Doctor
-            </a>
+            <div class="d-flex gap-2">
+                <a asp-action="Deleted" class="btn btn-outline-secondary shadow-sm fw-semibold">
+                    <i class="bi bi-trash3 me-1"></i> Deleted Doctors
+                </a>
+                <a asp-action="Create" class="btn btn-primary shadow-sm fw-semibold">
+                    <i class="bi bi-plus-circle-fill me-1"></i> New Doctor
+                </a>
+            </div>
         }
     </div>
 

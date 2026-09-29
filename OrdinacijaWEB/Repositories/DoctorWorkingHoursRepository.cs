@@ -60,5 +60,43 @@ namespace OrdinacijaWEB.Repositories
                 return false;
             }
         }
+        public async Task<List<DoctorWorkingHours>> GetDeletedAsync(int doctorId)
+        {
+            try
+            {
+                return await _httpClient.GetFromJsonAsync<List<DoctorWorkingHours>>($"api/doctorworkinghours/deleted?doctorId={doctorId}", _jsonOptions)
+                       ?? new List<DoctorWorkingHours>();
+            }
+            catch
+            {
+                return new List<DoctorWorkingHours>();
+            }
+        }
+
+        public async Task<bool> RestoreAsync(int id)
+        {
+            try
+            {
+                var response = await _httpClient.PostAsync($"api/doctorworkinghours/{id}/restore", null);
+                return response.IsSuccessStatusCode;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public async Task<bool> PermanentDeleteAsync(int id)
+        {
+            try
+            {
+                var response = await _httpClient.DeleteAsync($"api/doctorworkinghours/{id}/permanent");
+                return response.IsSuccessStatusCode;
+            }
+            catch
+            {
+                return false;
+            }
+        }
     }
 }

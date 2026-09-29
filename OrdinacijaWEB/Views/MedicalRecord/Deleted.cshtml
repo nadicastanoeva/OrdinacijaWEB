@@ -1,0 +1,84 @@
+﻿@model IEnumerable<OrdinacijaWEB.Models.MedicalRecordViewModel>
+
+@{
+    ViewData["Title"] = "Deleted Medical Records";
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="h3 fw-bold text-primary mb-1">
+                <i class="bi bi-journal-x me-2"></i>Deleted Medical Records
+            </h2>
+            <p class="text-muted small mb-0">Restore or permanently remove deleted medical records</p>
+        </div>
+        <a asp-controller="Patients" asp-action="Index" class="btn btn-outline-secondary shadow-sm fw-semibold">
+            <i class="bi bi-arrow-left me-1"></i> Back to Patients
+        </a>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
+
+    <div class="card border-0 shadow-sm rounded-3">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="bg-light border-bottom">
+                        <tr>
+                            <th class="ps-4 py-3">Date</th>
+                            <th class="py-3">Patient</th>
+                            <th class="py-3">Doctor</th>
+                            <th class="py-3">Diagnosis</th>
+                            <th class="py-3 text-end pe-4">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model != null && Model.Any())
+                        {
+                            @foreach (var item in Model)
+                            {
+                                <tr>
+                                    <td class="ps-4 fw-bold">@item.RecordDate.ToString("yyyy-MM-dd HH:mm")</td>
+                                    <td class="fw-semibold">@item.PatientName</td>
+                                    <td>Dr. @item.DoctorName</td>
+                                    <td><span class="badge bg-warning text-dark">@item.Diagnosis</span></td>
+                                    <td class="text-end pe-4">
+                                        <div class="btn-group btn-group-sm">
+                                            <form asp-action="Restore" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('Restore this medical record?');">
+                                                @Html.AntiForgeryToken()
+                                                <button type="submit" class="btn btn-outline-success">
+                                                    <i class="bi bi-arrow-counterclockwise"></i> Restore
+                                                </button>
+                                            </form>
+                                            <form asp-action="PermanentDelete" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('This will permanently delete the medical record. This cannot be undone. Continue?');">
+                                                @Html.AntiForgeryToken()
+                                                <button type="submit" class="btn btn-outline-danger">
+                                                    <i class="bi bi-x-octagon"></i> Delete Permanently
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="5" class="text-center py-4 text-muted">
+                                    <i class="bi bi-info-circle me-1"></i> No deleted medical records.
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

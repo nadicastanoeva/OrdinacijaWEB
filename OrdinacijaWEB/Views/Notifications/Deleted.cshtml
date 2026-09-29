@@ -1,0 +1,91 @@
+﻿@model List<OrdinacijaWEB.Models.NotificationViewModel>
+
+@{
+    ViewData["Title"] = "Deleted Notifications";
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="h3 fw-bold text-primary mb-1">
+                <i class="bi bi-bell-slash me-2"></i>Deleted Notifications
+            </h2>
+            <p class="text-muted small mb-0">Restore or permanently remove deleted notifications</p>
+        </div>
+        <a asp-action="Index" class="btn btn-outline-secondary shadow-sm fw-semibold">
+            <i class="bi bi-arrow-left me-1"></i> Back to Notifications
+        </a>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
+
+    <div class="card border-0 shadow-sm rounded-3">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="bg-light border-bottom">
+                        <tr>
+                            <th class="ps-4 py-3">Created</th>
+                            <th class="py-3">Recipient</th>
+                            <th class="py-3">Type</th>
+                            <th class="py-3">Title</th>
+                            <th class="py-3">Message</th>
+                            <th class="py-3 text-end pe-4">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model != null && Model.Any())
+                        {
+                            @foreach (var item in Model)
+                            {
+                                <tr>
+                                    <td class="ps-4 text-nowrap">@item.CreatedAt.ToString("dd.MM.yyyy HH:mm")</td>
+                                    <td>
+                                        @if (item.UserId.HasValue) { <span>User #@item.UserId</span> }
+                                        else if (item.PatientId.HasValue) { <span>Patient #@item.PatientId</span> }
+                                        else if (item.DoctorId.HasValue) { <span>Doctor #@item.DoctorId</span> }
+                                        else { <span>-</span> }
+                                    </td>
+                                    <td><i class="bi @item.IconClass @item.ColorClass me-1"></i>@item.Type</td>
+                                    <td class="fw-semibold">@item.Title</td>
+                                    <td class="text-secondary">@item.Message</td>
+                                    <td class="text-end pe-4">
+                                        <div class="btn-group btn-group-sm">
+                                            <form asp-action="Restore" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('Restore this notification?');">
+                                                @Html.AntiForgeryToken()
+                                                <button type="submit" class="btn btn-outline-success">
+                                                    <i class="bi bi-arrow-counterclockwise"></i> Restore
+                                                </button>
+                                            </form>
+                                            <form asp-action="PermanentDelete" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('This will permanently delete the notification. This cannot be undone. Continue?');">
+                                                @Html.AntiForgeryToken()
+                                                <button type="submit" class="btn btn-outline-danger">
+                                                    <i class="bi bi-x-octagon"></i> Delete Permanently
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="6" class="text-center py-4 text-muted">
+                                    <i class="bi bi-info-circle me-1"></i> No deleted notifications.
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

@@ -86,5 +86,79 @@ namespace OrdinacijaWEB.Controllers
 
             return View(record);
         }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Administrator")]
+        public async Task<IActionResult> Delete(int id, int patientId)
+        {
+            bool success = await _medicalRecordRepository.SoftDeleteAsync(id);
+
+            if (success)
+                TempData["Success"] = "Medical record deleted.";
+            else
+                TempData["Error"] = "Error deleting medical record.";
+
+            return RedirectToAction("Details", "Patients", new { id = patientId });
+        }
+
+        [HttpGet]
+        [Authorize(Roles = "Administrator")]
+        public async Task<IActionResult> Deleted()
+        {
+            var records = await _medicalRecordRepository.GetDeletedAsync();
+
+            var patients = (await _appointmentRepository.GetPatientsAsync())
+                .Where(p => p.Id.HasValue)
+                .GroupBy(p => p.Id!.Value)
+                .ToDictionary(g => g.Key, g => g.First());
+
+            var doctors = (await _appointmentRepository.GetDoctorsAsync())
+                .GroupBy(d => d.Id)
+                .ToDictionary(g => g.Key, g => g.First());
+
+            foreach (var record in records)
+            {
+                record.PatientName = patients.TryGetValue(record.PatientId, out var patient)
+                    ? $"{patient.FirstName} {patient.LastName}".Trim()
+                    : $"Patient #{record.PatientId}";
+
+                record.DoctorName = doctors.TryGetValue(record.DoctorId, out var doctor)
+                    ? $"{doctor.FirstName} {doctor.LastName}".Trim()
+                    : $"Doctor #{record.DoctorId}";
+            }
+
+            return View(records);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Administrator")]
+        public async Task<IActionResult> Restore(int id)
+        {
+            bool success = await _medicalRecordRepository.RestoreAsync(id);
+
+            if (success)
+                TempData["Success"] = "Medical record restored successfully.";
+            else
+                TempData["Error"] = "Error restoring medical record. Its appointment may still be deleted.";
+
+            return RedirectToAction(nameof(Deleted));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Administrator")]
+        public async Task<IActionResult> PermanentDelete(int id)
+        {
+            bool success = await _medicalRecordRepository.PermanentDeleteAsync(id);
+
+            if (success)
+                TempData["Success"] = "Medical record permanently deleted.";
+            else
+                TempData["Error"] = "Error permanently deleting medical record.";
+
+            return RedirectToAction(nameof(Deleted));
+        }
     }
 }

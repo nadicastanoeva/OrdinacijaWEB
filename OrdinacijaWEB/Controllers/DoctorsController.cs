@@ -91,5 +91,38 @@ namespace OrdinacijaWEB.Controllers
             await _httpClient.DeleteAsync($"api/doctors/{id}");
             return RedirectToAction(nameof(Index));
         }
+
+        [Authorize(Roles = "Administrator")]
+        public async Task<IActionResult> Deleted()
+        {
+            var doctors = await _httpClient.GetFromJsonAsync<List<Doctor>>("api/doctors/deleted");
+            return View(doctors ?? new List<Doctor>());
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Administrator")]
+        public async Task<IActionResult> Restore(int id)
+        {
+            var response = await _httpClient.PostAsync($"api/doctors/{id}/restore", null);
+            if (!response.IsSuccessStatusCode)
+                TempData["Error"] = "Error restoring doctor.";
+            else
+                TempData["Success"] = "Doctor restored successfully.";
+            return RedirectToAction(nameof(Deleted));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Administrator")]
+        public async Task<IActionResult> PermanentDelete(int id)
+        {
+            var response = await _httpClient.DeleteAsync($"api/doctors/{id}/permanent");
+            if (response.IsSuccessStatusCode)
+                TempData["Success"] = "Doctor permanently deleted.";
+            else
+                TempData["Error"] = "Error permanently deleting doctor.";
+            return RedirectToAction(nameof(Deleted));
+        }
     }
 }
