@@ -9,5 +9,6 @@ namespace OrdinacijaWEB.Models
         public string? DoctorName { get; set; }
         public int DoctorId { get; set; }
         public bool LoadFailed { get; set; }
+        public StatsViewModel? Stats { get; set; }
     }
 }

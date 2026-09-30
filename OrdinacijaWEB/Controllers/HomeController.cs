@@ -5,6 +5,7 @@ using OrdinacijaWEB.Repositories;
 using OrdinacijaWEB.Utils;
 using System.Diagnostics;
 using Microsoft.AspNetCore.Diagnostics;
+using System.Net.Http.Json;
 
 namespace OrdinacijaWEB.Controllers
 {
@@ -13,14 +14,28 @@ namespace OrdinacijaWEB.Controllers
         private readonly ILogger<HomeController> _logger;
         private readonly IAppointmentRepository _repository;
         private readonly IWebHostEnvironment _environment;
+        private readonly HttpClient _apiClient;
 
-        public HomeController(ILogger<HomeController> logger, IAppointmentRepository repository, IWebHostEnvironment environment)
+        public HomeController(ILogger<HomeController> logger, IAppointmentRepository repository, IWebHostEnvironment environment, IHttpClientFactory httpClientFactory)
         {
             _logger = logger;
             _repository = repository;
             _environment = environment;
+            _apiClient = httpClientFactory.CreateClient("OrdinacijaAPI");
         }
 
+        private async Task<StatsViewModel?> LoadStatsAsync()
+        {
+            try
+            {
+                return await _apiClient.GetFromJsonAsync<StatsViewModel>("api/stats/overview");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not load statistics");
+                return null;
+            }
+        }
 
         public async Task<IActionResult> Index()
         {
@@ -30,6 +45,10 @@ namespace OrdinacijaWEB.Controllers
             }
 
             var model = new HomeViewModel();
+            if (User.Identity == null || !User.Identity.IsAuthenticated)
+            {
+                model.Stats = await LoadStatsAsync();
+            }
 
             if (User.Identity != null && User.Identity.IsAuthenticated)
             {
@@ -91,9 +110,9 @@ namespace OrdinacijaWEB.Controllers
         }
 
         [Authorize(Roles = "Administrator")]
-        public IActionResult AdminDashboard()
+        public async Task<IActionResult> AdminDashboard()
         {
-            return View();
+            return View(await LoadStatsAsync());
         }
 
         public IActionResult Privacy()
@@ -209,6 +228,5 @@ namespace OrdinacijaWEB.Controllers
 
             return model;
         }
-
     }
 }

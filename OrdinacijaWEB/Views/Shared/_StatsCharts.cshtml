@@ -1,0 +1,167 @@
+﻿@model OrdinacijaWEB.Models.StatsViewModel
+
+@{
+    int statusTotal = Model.ByStatus.Sum(s => s.Count);
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg">
+        <div class="card h-100 p-3">
+            <div class="text-muted small">Doctors</div>
+            <div class="fs-3 fw-bold">@Model.Doctors</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg">
+        <div class="card h-100 p-3">
+            <div class="text-muted small">Registered patients</div>
+            <div class="fs-3 fw-bold">@Model.Patients</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg">
+        <div class="card h-100 p-3">
+            <div class="text-muted small">Total appointments</div>
+            <div class="fs-3 fw-bold">@Model.TotalAppointments</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg">
+        <div class="card h-100 p-3">
+            <div class="text-muted small">Upcoming appointments</div>
+            <div class="fs-3 fw-bold">@Model.UpcomingAppointments</div>
+        </div>
+    </div>
+    <div class="col-12 col-lg">
+        <div class="card h-100 p-3">
+            <div class="text-muted small">Completed appointments</div>
+            <div class="fs-3 fw-bold">@Model.CompletedAppointments</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-lg-8">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h2 class="h6 mb-0">Scheduled appointments</h2>
+                    <div class="btn-group btn-group-sm" role="group">
+                        <button type="button" class="btn btn-primary" data-trend="monthly">Monthly</button>
+                        <button type="button" class="btn btn-outline-primary" data-trend="weekly">Weekly</button>
+                    </div>
+                </div>
+                <div style="height:320px">
+                    <canvas id="trendChart"></canvas>
+                </div>
+                <div class="text-muted small mt-2" id="trendCaption">Last 9 months, current month and next 2 months.</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-body">
+                <h2 class="h6 mb-3">Appointments by specialty</h2>
+                @if (Model.BySpecialty.Any())
+                {
+                    <div style="height:320px">
+                        <canvas id="specialtyChart"></canvas>
+                    </div>
+                }
+                else
+                {
+                    <p class="text-muted small mb-0">No appointment data yet.</p>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <h2 class="h6 mb-3">Appointments by status</h2>
+        @if (Model.ByStatus.Any() && statusTotal > 0)
+        {
+            @foreach (var status in Model.ByStatus)
+            {
+                int percent = (int)Math.Round(status.Count * 100.0 / statusTotal);
+                <div class="mb-2">
+                    <div class="d-flex justify-content-between small">
+                        <span>@status.Label</span>
+                        <span class="text-muted">@status.Count (@percent%)</span>
+                    </div>
+                    <div class="progress" style="height:8px">
+                        <div class="progress-bar" role="progressbar" style="width:@percent%"></div>
+                    </div>
+                </div>
+            }
+        }
+        else
+        {
+            <p class="text-muted small mb-0">No appointment data yet.</p>
+        }
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+    (function () {
+        var series = {
+            monthly: {
+                labels: @Json.Serialize(Model.Monthly.Select(x => x.Label)),
+                values: @Json.Serialize(Model.Monthly.Select(x => x.Count)),
+                caption: 'Last 9 months, current month and next 2 months.'
+            },
+            weekly: {
+                labels: @Json.Serialize(Model.Weekly.Select(x => x.Label)),
+                values: @Json.Serialize(Model.Weekly.Select(x => x.Count)),
+                caption: 'Weeks starting on the shown date: last 8 weeks, current week and next 3 weeks.'
+            }
+        };
+
+        var trend = new Chart(document.getElementById('trendChart'), {
+            type: 'bar',
+            data: {
+                labels: series.monthly.labels,
+                datasets: [{ label: 'Appointments', data: series.monthly.values, backgroundColor: '#0d6efd', borderRadius: 3 }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+            }
+        });
+
+        document.querySelectorAll('[data-trend]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                var key = button.getAttribute('data-trend');
+                trend.data.labels = series[key].labels;
+                trend.data.datasets[0].data = series[key].values;
+                trend.update();
+                document.getElementById('trendCaption').textContent = series[key].caption;
+                document.querySelectorAll('[data-trend]').forEach(function (other) {
+                    var active = other === button;
+                    other.classList.toggle('btn-primary', active);
+                    other.classList.toggle('btn-outline-primary', !active);
+                });
+            });
+        });
+
+        var specialtyCanvas = document.getElementById('specialtyChart');
+        if (specialtyCanvas) {
+            new Chart(specialtyCanvas, {
+                type: 'pie',
+                data: {
+                    labels: @Json.Serialize(Model.BySpecialty.Select(x => x.Label)),
+                    datasets: [{
+                        data: @Json.Serialize(Model.BySpecialty.Select(x => x.Count)),
+                        backgroundColor: ['#0d6efd', '#20c997', '#6f42c1', '#fd7e14', '#0dcaf0', '#dc3545', '#ffc107', '#6c757d', '#198754', '#d63384']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom' } }
+                }
+            });
+        }
+    })();
+</script>
