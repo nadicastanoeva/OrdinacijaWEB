@@ -80,6 +80,21 @@
                                             </button>
                                         }
 
+                                        @if (!isStaff && item.Status == "Completed")
+                                        {
+                                            var reviewedIds = ViewBag.ReviewedAppointmentIds as HashSet<int>;
+                                            if (reviewedIds != null && reviewedIds.Contains(item.Id))
+                                            {
+                                                <span class="badge bg-light text-success border" title="You already reviewed this visit"><i class="bi bi-check2"></i> Reviewed</span>
+                                            }
+                                            else
+                                            {
+                                                <a asp-controller="Reviews" asp-action="Create" asp-route-appointmentId="@item.Id" class="ord-act-primary ord-act-start" title="Rate your doctor">
+                                                    <i class="bi bi-star-fill"></i> Rate
+                                                </a>
+                                            }
+                                        }
+
                                         <a asp-action="Details" asp-route-id="@item.Id" class="ord-act-icon" title="Details">
                                             <i class="bi bi-eye"></i>
                                         </a>

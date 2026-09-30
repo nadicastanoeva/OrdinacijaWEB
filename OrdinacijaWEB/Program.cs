@@ -30,6 +30,7 @@ builder.Services.AddHttpClient<INotificationRepository, NotificationRepository>(
 {
     client.BaseAddress = new Uri("http://localhost:5110/");
 }).AddHttpMessageHandler<UserContextHandler>();
+builder.Services.AddHttpClient<IReviewRepository, ReviewRepository>().AddHttpMessageHandler<UserContextHandler>();
 
 var app = builder.Build();
 

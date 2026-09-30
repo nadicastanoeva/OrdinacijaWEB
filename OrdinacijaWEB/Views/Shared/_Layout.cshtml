@@ -75,6 +75,9 @@
                             <li class="nav-item">
                                 <a class="nav-link text-dark" asp-controller="Appointments" asp-action="FreeSlots">Available Appointments</a>
                             </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-controller="Reviews" asp-action="Index"><i class="bi bi-star"></i> Reviews</a>
+                            </li>
                             @if (User.IsInRole("Doctor") || User.IsInRole("Administrator"))
                             {
                                 <li class="nav-item">

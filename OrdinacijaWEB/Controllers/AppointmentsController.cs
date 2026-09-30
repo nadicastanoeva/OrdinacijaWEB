@@ -13,9 +13,13 @@ namespace OrdinacijaWEB.Controllers
         private readonly IAppointmentRepository _repository;
         private readonly IDoctorWorkingHoursRepository _workingHoursRepository;
 
+        private readonly IReviewRepository _reviewRepository;
+
         public AppointmentsController(IAppointmentRepository repository,
-            IDoctorWorkingHoursRepository workingHoursRepository)
+            IDoctorWorkingHoursRepository workingHoursRepository,
+            IReviewRepository reviewRepository)
         {
+            _reviewRepository = reviewRepository;
             _repository = repository;
             _workingHoursRepository = workingHoursRepository;
         }
@@ -117,6 +121,12 @@ namespace OrdinacijaWEB.Controllers
                 }
 
                 var result = await _repository.GetFilteredAppointmentsAsync(filter);
+
+                if (User.IsInRole("Patient") && filter.PatientId.HasValue)
+                {
+                    ViewBag.ReviewedAppointmentIds = await _reviewRepository.GetReviewedAppointmentIdsAsync(filter.PatientId.Value);
+                }
+
                 return PartialView("_AppointmentsTablePartial", result);
             }
             catch
@@ -270,6 +280,16 @@ namespace OrdinacijaWEB.Controllers
             }
 
             appointment.Id = id;
+
+            if (User.IsInRole("Patient") && int.TryParse(User.FindFirst("PatientId")?.Value, out int currentPatientId))
+            {
+                var reviewed = await _reviewRepository.GetReviewedAppointmentIdsAsync(currentPatientId);
+                ViewBag.CanReview = appointment.PatientId == currentPatientId
+                    && appointment.Status == "Completed"
+                    && !reviewed.Contains(appointment.Id);
+                ViewBag.AlreadyReviewed = reviewed.Contains(appointment.Id);
+            }
+
             return View(appointment);
         }
 

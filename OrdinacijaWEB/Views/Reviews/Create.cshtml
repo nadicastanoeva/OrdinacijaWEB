@@ -1,0 +1,102 @@
+﻿@model OrdinacijaWEB.Models.ReviewCreateViewModel
+
+@{
+    ViewData["Title"] = "Rate your doctor";
+}
+
+@section Styles {
+    <style>
+        .star-input { display: inline-flex; flex-direction: row-reverse; gap: 4px; }
+        .star-input input { position: absolute; opacity: 0; pointer-events: none; }
+        .star-input label { font-size: 2.2rem; color: #ced4da; cursor: pointer; line-height: 1; transition: color .1s; }
+        .star-input label:hover,
+        .star-input label:hover ~ label,
+        .star-input input:checked ~ label { color: #ffc107; }
+        .star-input input:focus-visible + label { outline: 2px solid #0d6efd; border-radius: 4px; }
+    </style>
+}
+
+<div class="container py-4" style="max-width: 720px;">
+    <div class="d-flex align-items-center justify-content-between mb-4">
+        <div>
+            <h2 class="h3 fw-bold text-primary mb-1"><i class="bi bi-star-fill me-2"></i>Rate your doctor</h2>
+            <p class="text-muted small mb-0">Your feedback helps other patients and helps us improve.</p>
+        </div>
+        <a asp-controller="Appointments" asp-action="Index" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left me-1"></i> Back
+        </a>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-3">
+        <div class="card-body p-4">
+            <div class="alert alert-light border d-flex justify-content-between align-items-center rounded-3 mb-4">
+                <div>
+                    <span class="text-muted small d-block">Doctor</span>
+                    <strong>Dr. @Model.DoctorName</strong>
+                    <span class="badge bg-info text-dark bg-opacity-10 border border-info ms-1">@Model.Specialty</span>
+                </div>
+                <div class="text-end">
+                    <span class="text-muted small d-block">Appointment</span>
+                    <span class="badge bg-primary">@Model.AppointmentDate.ToString("yyyy-MM-dd")</span>
+                </div>
+            </div>
+
+            <form asp-action="Create" method="post">
+                <input type="hidden" asp-for="AppointmentId" />
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+                <div class="mb-4">
+                    <label class="form-label fw-bold text-secondary d-block">Rating</label>
+                    <div class="star-input">
+                        @for (int i = 5; i >= 1; i--)
+                        {
+                            <input type="radio" id="star@(i)" name="Rating" value="@i" checked="@(Model.Rating == i)" />
+                            <label for="star@(i)" title="@i star@(i == 1 ? "" : "s")"><i class="bi bi-star-fill"></i></label>
+                        }
+                    </div>
+                    <div><span asp-validation-for="Rating" class="text-danger small"></span></div>
+                </div>
+
+                <div class="mb-4">
+                    <label asp-for="ReviewText" class="form-label fw-bold text-secondary">
+                        <i class="bi bi-chat-left-text me-1"></i> @Html.DisplayNameFor(m => m.ReviewText)
+                    </label>
+                    <textarea asp-for="ReviewText" class="form-control" rows="4" maxlength="1000"
+                              placeholder="How was your visit? (Please don't include medical details or personal data.)"></textarea>
+                    <span asp-validation-for="ReviewText" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-4 p-3 bg-light rounded-3 border">
+                    <div class="form-check form-switch mb-1">
+                        <input class="form-check-input" type="checkbox" role="switch" id="IsAnonymous" name="IsAnonymous" value="true" @(Model.IsAnonymous ? "checked" : "") />
+                        <label class="form-check-label fw-semibold" for="IsAnonymous">Post anonymously</label>
+                    </div>
+                    <div class="small text-muted" id="anonHint"></div>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2">
+                    <a asp-controller="Appointments" asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+                    <button type="submit" class="btn btn-primary fw-semibold"><i class="bi bi-send me-1"></i> Submit review</button>
+                </div>
+                <div class="small text-muted mt-2 text-end">A review can't be edited after it is submitted.</div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            var toggle = document.getElementById('IsAnonymous');
+            var hint = document.getElementById('anonHint');
+            function update() {
+                hint.innerHTML = toggle.checked
+                    ? '<i class="bi bi-incognito me-1"></i>Your name is hidden from everyone, including the doctor and staff.'
+                    : '<i class="bi bi-person-check me-1"></i>Your name (@User.Identity?.Name) will be shown next to the review.';
+            }
+            toggle.addEventListener('change', update);
+            update();
+        })();
+    </script>
+}

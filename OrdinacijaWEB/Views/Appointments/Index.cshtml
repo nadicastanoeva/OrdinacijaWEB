@@ -353,6 +353,21 @@
 <div id="printArea"></div>
 
 <div class="container-fluid py-3">
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show mb-4 no-print" role="alert">
+            <i class="bi bi-check-circle me-1"></i>@TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show mb-4 no-print" role="alert">
+            <i class="bi bi-exclamation-triangle me-1"></i>@TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
     <div class="d-flex justify-content-between align-items-center mb-4 no-print">
         <div>
             <h2 class="h3 fw-bold text-primary mb-1">
@@ -605,6 +620,36 @@
         var ordConfirmInstance = null;
         var ordConfirmAction = null;
 
+        $(document).ready(function () {
+            loadAppointments();
+
+            $('#filterForm').on('submit', function (e) {
+                e.preventDefault();
+                $('#currentPageInput').val(1);
+                loadAppointments();
+            });
+
+            $('#resetBtn').on('click', function () {
+                $('#filterForm')[0].reset();
+                $('#currentPageInput').val(1);
+                loadAppointments();
+            });
+
+            $('#completeExamNotes').on('input', function () {
+                $('#completeExamNotesCount').text($(this).val().length);
+            });
+
+            $('#ordConfirmOk').on('click', function () {
+                if (typeof ordConfirmAction === 'function') {
+                    $('#ordConfirmSpinner').removeClass('d-none');
+                    $('#ordConfirmOk').prop('disabled', true);
+                    ordConfirmAction(function () {
+                        if (ordConfirmInstance) ordConfirmInstance.hide();
+                    });
+                }
+            });
+        });
+
         function loadAppointments(callback) {
             var formData = $('#filterForm').serialize();
             $.get('@Url.Action("GetAppointmentsTable", "Appointments")', formData, function (data) {
@@ -832,79 +877,40 @@
                 $('#scheduledCount').text(scheduled);
                 $('#completedCount').text(completed);
                 $('#canceledCount').text(canceled);
-            } else {
-                $('#totalCount').text(0);
-                $('#scheduledCount').text(0);
-                $('#completedCount').text(0);
-                $('#canceledCount').text(0);
             }
         }
 
         function exportToCSV() {
             $.get('@Url.Action("GetAppointmentsForExport", "Appointments")', $('#filterForm').serialize(), function (data) {
                 if (!data || data.length === 0) {
-                    ordToast('No data available to export.', true);
+                    ordToast('No data to export.', true);
                     return;
                 }
 
-                var csvRows = [];
-                csvRows.push('"Date","Time","Patient","Doctor","Specialty","Status"');
+                var csvContent = "data:text/csv;charset=utf-8,\uFEFF";
+                csvContent += "Date,Time,Patient,Doctor,Specialty,Status\n";
 
                 data.forEach(function (a) {
                     var dateStr = a.appointmentDate ? a.appointmentDate.substring(0, 10) : '';
                     var timeStr = a.appointmentTime || '';
-                    var row = [dateStr, timeStr, a.patientName || '', 'Dr. ' + (a.doctorName || ''), a.specialty || '', a.status || '']
-                        .map(function (v) {
-                            return '"' + String(v).replace(/"/g, '""') + '"';
-                        }).join(',');
-                    csvRows.push(row);
+                    var patient = '"' + (a.patientName || '').replace(/"/g, '""') + '"';
+                    var doctor = '"Dr. ' + (a.doctorName || '').replace(/"/g, '""') + '"';
+                    var specialty = '"' + (a.specialty || '').replace(/"/g, '""') + '"';
+                    var status = '"' + (a.status || '').replace(/"/g, '""') + '"';
+
+                    csvContent += [dateStr, timeStr, patient, doctor, specialty, status].join(",") + "\n";
                 });
 
-                var csvString = "\uFEFF" + csvRows.join("\n");
-                var blob = new Blob([csvString], { type: "text/csv;charset=utf-8;" });
+                var encodedUri = encodeURI(csvContent);
                 var link = document.createElement("a");
-
-                if (link.download !== undefined) {
-                    var url = URL.createObjectURL(blob);
-                    link.setAttribute("href", url);
-                    link.setAttribute("download", `Appointments_${new Date().toISOString().slice(0, 10)}.csv`);
-                    link.style.visibility = 'hidden';
-                    document.body.appendChild(link);
-                    link.click();
-                    document.body.removeChild(link);
-                }
+                link.setAttribute("href", encodedUri);
+                link.setAttribute("download", "Appointments_Export_" + new Date().toISOString().substring(0, 10) + ".csv");
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
             }).fail(function () {
-                ordToast('Unable to load appointments for export.', true);
+                ordToast('Error exporting CSV.', true);
             });
         }
-
-        $(document).ready(function () {
-            loadAppointments();
-
-            $('#filterForm').on('submit', function (e) {
-                e.preventDefault();
-                $('#currentPageInput').val(1);
-                loadAppointments();
-            });
-
-            $('#resetBtn').on('click', function () {
-                $('#filterForm')[0].reset();
-                $('#currentPageInput').val(1);
-                loadAppointments();
-            });
-
-            $('#ordConfirmOk').on('click', function () {
-                if (typeof ordConfirmAction !== 'function') return;
-                $('#ordConfirmSpinner').removeClass('d-none');
-                $('#ordConfirmOk').prop('disabled', true);
-                ordConfirmAction(function () {
-                    ordConfirmInstance.hide();
-                });
-            });
-
-            $('#completeExamNotes').on('input', function () {
-                $('#completeExamNotesCount').text($(this).val().length);
-            });
-        });
     </script>
 }
