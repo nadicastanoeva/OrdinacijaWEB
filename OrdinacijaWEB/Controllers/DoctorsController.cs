@@ -15,10 +15,15 @@ namespace OrdinacijaWEB.Controllers
             _httpClient = httpClientFactory.CreateClient("OrdinacijaAPI");
         }
 
-        public async Task<IActionResult> Index()
+        public async Task<IActionResult> Index(string? search, string sort = "name", bool desc = false, int page = 1, int pageSize = 10)
         {
-            var doctors = await _httpClient.GetFromJsonAsync<List<Doctor>>("api/doctors");
-            return View(doctors ?? new List<Doctor>());
+            pageSize = pageSize is 10 or 25 or 50 ? pageSize : 10;
+            var url = $"api/doctors/paged?search={Uri.EscapeDataString(search ?? string.Empty)}&sort={Uri.EscapeDataString(sort)}&desc={desc.ToString().ToLowerInvariant()}&page={Math.Max(page, 1)}&pageSize={pageSize}";
+            var result = await _httpClient.GetFromJsonAsync<PagedResult<Doctor>>(url) ?? new PagedResult<Doctor>();
+            ViewBag.Search = search;
+            ViewBag.Sort = sort;
+            ViewBag.Desc = desc;
+            return View(result);
         }
 
         public async Task<IActionResult> Details(int id)

@@ -33,6 +33,7 @@
                     <thead class="bg-light border-bottom">
                         <tr>
                             <th class="ps-4 py-3">Created</th>
+                            <th class="py-3">Deleted</th>
                             <th class="py-3">Recipient</th>
                             <th class="py-3">Type</th>
                             <th class="py-3">Title</th>
@@ -47,6 +48,7 @@
                             {
                                 <tr>
                                     <td class="ps-4 text-nowrap">@item.CreatedAt.ToString("dd.MM.yyyy HH:mm")</td>
+                                    <td class="text-nowrap">@(item.DeletedAt.HasValue ? item.DeletedAt.Value.ToString("dd.MM.yyyy HH:mm") : "-")</td>
                                     <td>
                                         @if (item.UserId.HasValue) { <span>User #@item.UserId</span> }
                                         else if (item.PatientId.HasValue) { <span>Patient #@item.PatientId</span> }
@@ -78,7 +80,7 @@
                         else
                         {
                             <tr>
-                                <td colspan="6" class="text-center py-4 text-muted">
+                                <td colspan="7" class="text-center py-4 text-muted">
                                     <i class="bi bi-info-circle me-1"></i> No deleted notifications.
                                 </td>
                             </tr>

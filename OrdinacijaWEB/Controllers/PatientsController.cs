@@ -15,19 +15,22 @@ namespace OrdinacijaWEB.Controllers
             _httpClient = httpClientFactory.CreateClient("OrdinacijaAPI");
         }
 
-        public async Task<IActionResult> Index()
+        public async Task<IActionResult> Index(string? search, string sort = "name", bool desc = false, int page = 1, int pageSize = 10)
         {
-            var patients = await _httpClient.GetFromJsonAsync<List<Patient>>("api/patients");
-            return View(patients ?? new List<Patient>());
+            pageSize = pageSize is 10 or 25 or 50 ? pageSize : 10;
+            var url = $"api/patients/paged?search={Uri.EscapeDataString(search ?? string.Empty)}&sort={Uri.EscapeDataString(sort)}&desc={desc.ToString().ToLowerInvariant()}&page={Math.Max(page, 1)}&pageSize={pageSize}";
+            var result = await _httpClient.GetFromJsonAsync<PagedResult<Patient>>(url) ?? new PagedResult<Patient>();
+            ViewBag.Search = search;
+            ViewBag.Sort = sort;
+            ViewBag.Desc = desc;
+            return View(result);
         }
 
         public async Task<IActionResult> Details(int id)
         {
-            // 1. Податоци за пациентот
             var patient = await _httpClient.GetFromJsonAsync<Patient>($"api/patients/{id}");
             if (patient == null) return NotFound();
 
-            // 2. Историја на медицински прегледи
             var recordsResponse = await _httpClient.GetAsync($"api/MedicalRecord/patient/{id}");
             if (recordsResponse.IsSuccessStatusCode)
             {

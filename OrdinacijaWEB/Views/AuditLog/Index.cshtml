@@ -1,6 +1,9 @@
-﻿@model AuditLogViewModel
+﻿@using System.Text.Json
+@model AuditLogViewModel
 @{
     ViewData["Title"] = "Audit Log";
+    string returnUrl = Context.Request.Path + Context.Request.QueryString;
+
     string ActionBadge(string a) => a switch
     {
         "CREATE" => "bg-success",
@@ -11,15 +14,58 @@
         "RESTORE" => "bg-info text-dark",
         _ => "bg-secondary"
     };
+
+    void Flatten(JsonElement element, string prefix, List<KeyValuePair<string, string>> rows)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var property in element.EnumerateObject())
+            {
+                Flatten(property.Value, prefix.Length == 0 ? property.Name : prefix + " / " + property.Name, rows);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Null)
+        {
+            rows.Add(new KeyValuePair<string, string>(prefix, "-"));
+        }
+        else
+        {
+            rows.Add(new KeyValuePair<string, string>(prefix, element.ToString()));
+        }
+    }
+
+    List<KeyValuePair<string, string>> ParseDetails(string details)
+    {
+        var rows = new List<KeyValuePair<string, string>>();
+        try
+        {
+            using var document = JsonDocument.Parse(details);
+            Flatten(document.RootElement, string.Empty, rows);
+        }
+        catch (JsonException)
+        {
+            rows.Add(new KeyValuePair<string, string>("Data", details));
+        }
+        return rows;
+    }
 }
 
 <div class="container-fluid py-3">
-    <div class="mb-4">
-        <h2 class="h3 fw-bold text-primary mb-1"><i class="bi bi-journal-check me-2"></i>Audit Log</h2>
-        <p class="text-muted small mb-0">Every create, update and delete performed in the system.</p>
+    <div class="mb-3">
+        <h2 class="h4 mb-1">Audit Log</h2>
+        <p class="text-muted small mb-0">Every create, update, delete and restore performed in the system.</p>
     </div>
 
-    <form method="get" class="card border-0 shadow-sm p-3 mb-3">
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
+
+    <form method="get" class="card p-3 mb-3">
         <div class="row g-2 align-items-end">
             <div class="col-md-2">
                 <label class="form-label small fw-semibold">Entity</label>
@@ -54,8 +100,8 @@
                 <input type="date" name="To" value="@Model.To?.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
             </div>
             <div class="col-md-2 d-flex gap-2">
-                <button class="btn btn-primary btn-sm flex-fill" type="submit"><i class="bi bi-funnel"></i> Filter</button>
-                <a asp-action="Index" class="btn btn-light btn-sm"><i class="bi bi-x-lg"></i></a>
+                <button class="btn btn-primary btn-sm flex-fill" type="submit">Filter</button>
+                <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Reset</a>
             </div>
         </div>
     </form>
@@ -65,12 +111,21 @@
         <div class="alert alert-warning">@Model.Error</div>
     }
 
-    <div class="card border-0 shadow-sm">
+    <div class="card">
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0 small">
                 <thead class="table-light">
                     <tr>
-                        <th>#</th><th>Time</th><th>User</th><th>Action</th><th>Entity</th><th>Record</th><th>Endpoint</th><th>Status</th><th>IP</th><th></th>
+                        <th>#</th>
+                        <th>Time</th>
+                        <th>User</th>
+                        <th>Action</th>
+                        <th>Entity</th>
+                        <th>Record</th>
+                        <th>Endpoint</th>
+                        <th>Status</th>
+                        <th>IP</th>
+                        <th class="text-end">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -83,21 +138,47 @@
                             <td><span class="badge @ActionBadge(l.Action)">@l.Action</span></td>
                             <td>@l.Entity</td>
                             <td>@l.EntityId</td>
-                            <td class="text-muted text-truncate" style="max-width:220px" title="@l.HttpMethod @l.Endpoint">@l.HttpMethod @l.Endpoint</td>
+                            <td class="text-muted text-truncate" style="max-width:200px" title="@l.HttpMethod @l.Endpoint">@l.HttpMethod @l.Endpoint</td>
                             <td>@l.StatusCode</td>
                             <td class="text-muted">@l.IpAddress</td>
-                            <td>
+                            <td class="text-end text-nowrap">
                                 @if (!string.IsNullOrEmpty(l.Details))
                                 {
-                                    <button class="btn btn-sm btn-outline-secondary py-0" type="button"
-                                            data-bs-toggle="collapse" data-bs-target="#d-@l.Id">Data</button>
+                                    <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#d-@l.Id">Details</button>
+                                }
+                                @if (l.CanRestore)
+                                {
+                                    <form asp-action="Restore" method="post" class="d-inline" onsubmit="return confirm('Restore this record?');">
+                                        <input type="hidden" name="entity" value="@l.Entity" />
+                                        <input type="hidden" name="id" value="@l.EntityId" />
+                                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                        <button type="submit" class="btn btn-sm btn-outline-success">Restore</button>
+                                    </form>
+                                    <form asp-action="PermanentDelete" method="post" class="d-inline" onsubmit="return confirm('Permanently delete this record? This cannot be undone.');">
+                                        <input type="hidden" name="entity" value="@l.Entity" />
+                                        <input type="hidden" name="id" value="@l.EntityId" />
+                                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Delete Permanently</button>
+                                    </form>
                                 }
                             </td>
                         </tr>
                         @if (!string.IsNullOrEmpty(l.Details))
                         {
                             <tr class="collapse" id="d-@l.Id">
-                                <td colspan="10" class="bg-light"><pre class="mb-0 small" style="white-space:pre-wrap">@l.Details</pre></td>
+                                <td colspan="10" class="bg-light">
+                                    <table class="table table-sm table-borderless mb-0">
+                                        <tbody>
+                                            @foreach (var row in ParseDetails(l.Details))
+                                            {
+                                                <tr>
+                                                    <th class="text-muted fw-semibold" style="width:220px">@row.Key</th>
+                                                    <td style="white-space:pre-wrap">@row.Value</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </td>
                             </tr>
                         }
                     }
@@ -113,7 +194,7 @@
     @if (Model.TotalPages > 1)
     {
         <nav class="mt-3 d-flex justify-content-between align-items-center">
-            <span class="small text-muted">@Model.Result.TotalCount entries &middot; page @Model.Page of @Model.TotalPages</span>
+            <span class="small text-muted">@Model.Result.TotalCount entries, page @Model.Page of @Model.TotalPages</span>
             <ul class="pagination pagination-sm mb-0">
                 <li class="page-item @(Model.Page <= 1 ? "disabled" : "")">
                     <a class="page-link" asp-action="Index" asp-route-page="@(Model.Page - 1)" asp-route-entity="@Model.Entity" asp-route-actiontype="@Model.ActionType" asp-route-username="@Model.Username" asp-route-from="@Model.From?.ToString("yyyy-MM-dd")" asp-route-to="@Model.To?.ToString("yyyy-MM-dd")">Previous</a>

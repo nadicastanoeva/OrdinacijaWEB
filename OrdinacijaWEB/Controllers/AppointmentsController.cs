@@ -384,7 +384,7 @@ namespace OrdinacijaWEB.Controllers
         }
 
         [HttpPost]
-        [Authorize(Roles = "Doctor,Administrator")]
+        [Authorize(Roles = "Administrator")]
         public async Task<IActionResult> Delete(int id)
         {
             bool success = await _repository.DeleteAsync(id);
@@ -392,7 +392,7 @@ namespace OrdinacijaWEB.Controllers
             {
                 return Json(new { success = true });
             }
-            return Json(new { success = false, message = "An error occurred while deleting the appointment." });
+            return Json(new { success = false, message = "The appointment could not be deleted. Only canceled or completed appointments can be deleted." });
         }
         [HttpGet]
         [Authorize(Roles = "Administrator")]

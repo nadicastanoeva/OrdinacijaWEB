@@ -12,6 +12,7 @@
         public bool IsRead { get; set; }
         public DateTime CreatedAt { get; set; }
         public int? RelatedAppointmentId { get; set; }
+        public DateTime? DeletedAt { get; set; }
 
         public string IconClass => Type switch
         {

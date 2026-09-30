@@ -589,3 +589,34 @@ body {
         grid-template-columns: 1fr;
     }
 }
+i.bi {
+    display: none !important;
+}
+
+.ord-act-icon[title]::after,
+.sch-iconbtn[title]::after,
+.ord-appt-view::after {
+    content: attr(title);
+    font-size: 0.85rem;
+}
+
+.ord-appt-view::after {
+    content: "View";
+}
+
+.orb, .err-orb, .ord-service-icon, .ord-hero-visual {
+    display: none !important;
+}
+
+.shadow-sm, .shadow {
+    box-shadow: none !important;
+}
+
+.card {
+    border: 1px solid #dee2e6 !important;
+    border-radius: 4px !important;
+}
+
+.rounded-3, .ord-panel, .ord-hero {
+    border-radius: 4px !important;
+}

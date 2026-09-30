@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using System.Net;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using OrdinacijaWEB.Models;
 
@@ -7,6 +8,16 @@ namespace OrdinacijaWEB.Controllers
     [Authorize(Roles = "Administrator")]
     public class AuditLogController : Controller
     {
+        private static readonly Dictionary<string, string> ApiPaths = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Patients"] = "api/patients",
+            ["Doctors"] = "api/doctors",
+            ["Appointments"] = "api/appointments",
+            ["MedicalRecord"] = "api/medicalrecord",
+            ["Notifications"] = "api/notifications",
+            ["DoctorWorkingHours"] = "api/doctorworkinghours"
+        };
+
         private readonly HttpClient _httpClient;
 
         public AuditLogController(IHttpClientFactory httpClientFactory)
@@ -46,5 +57,42 @@ namespace OrdinacijaWEB.Controllers
             }
             return View(filter);
         }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Restore(string entity, string id, string? returnUrl)
+        {
+            if (!ApiPaths.TryGetValue(entity, out var path)) return BadRequest();
+
+            var response = await _httpClient.PostAsync($"{path}/{Uri.EscapeDataString(id)}/restore", null);
+            if (response.IsSuccessStatusCode)
+                TempData["Success"] = $"{entity} record {id} restored.";
+            else if (response.StatusCode == HttpStatusCode.Conflict)
+                TempData["Error"] = $"Cannot restore {entity} record {id}: it conflicts with an existing record.";
+            else
+                TempData["Error"] = $"Could not restore {entity} record {id}.";
+
+            return Back(returnUrl);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> PermanentDelete(string entity, string id, string? returnUrl)
+        {
+            if (!ApiPaths.TryGetValue(entity, out var path)) return BadRequest();
+
+            var response = await _httpClient.DeleteAsync($"{path}/{Uri.EscapeDataString(id)}/permanent");
+            if (response.IsSuccessStatusCode)
+                TempData["Success"] = $"{entity} record {id} permanently deleted.";
+            else
+                TempData["Error"] = $"Could not permanently delete {entity} record {id}.";
+
+            return Back(returnUrl);
+        }
+
+        private IActionResult Back(string? returnUrl) =>
+            !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl)
+                ? LocalRedirect(returnUrl)
+                : RedirectToAction(nameof(Index));
     }
 }

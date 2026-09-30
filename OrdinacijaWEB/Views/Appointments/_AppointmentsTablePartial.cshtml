@@ -119,12 +119,15 @@
                                                             <i class="bi bi-pencil text-warning"></i> Edit / Reschedule
                                                         </a>
                                                     </li>
-                                                    <li><hr class="dropdown-divider" /></li>
-                                                    <li>
-                                                        <button type="button" class="dropdown-item text-danger" onclick="deleteAppointment(@item.Id, '@Html.Raw(safePatient)', '@item.AppointmentDate.ToString("yyyy-MM-dd")', '@item.AppointmentTime')">
-                                                            <i class="bi bi-trash"></i> Delete
-                                                        </button>
-                                                    </li>
+                                                    @if (User.IsInRole("Administrator") && isClosed)
+                                                    {
+                                                        <li><hr class="dropdown-divider" /></li>
+                                                        <li>
+                                                            <button type="button" class="dropdown-item text-danger" onclick="deleteAppointment(@item.Id, '@Html.Raw(safePatient)', '@item.AppointmentDate.ToString("yyyy-MM-dd")', '@item.AppointmentTime')">
+                                                                Delete
+                                                            </button>
+                                                        </li>
+                                                    }
                                                 </ul>
                                             </div>
                                         }

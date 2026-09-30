@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - OrdinacijaWEB</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/OrdinacijaWEB.styles.css" asp-append-version="true" />
     @await RenderSectionAsync("Styles", required: false)
@@ -92,6 +91,17 @@
                             }
                             @if (User.IsInRole("Administrator"))
                             {
+                                <li class="nav-item dropdown">
+                                    <a class="nav-link text-dark dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Deleted</a>
+                                    <ul class="dropdown-menu">
+                                        <li><a class="dropdown-item" asp-controller="Patients" asp-action="Deleted">Patients</a></li>
+                                        <li><a class="dropdown-item" asp-controller="Doctors" asp-action="Deleted">Doctors</a></li>
+                                        <li><a class="dropdown-item" asp-controller="Appointments" asp-action="Deleted">Appointments</a></li>
+                                        <li><a class="dropdown-item" asp-controller="MedicalRecord" asp-action="Deleted">Medical Records</a></li>
+                                        <li><a class="dropdown-item" asp-controller="Notifications" asp-action="Deleted">Notifications</a></li>
+                                        <li><a class="dropdown-item" asp-controller="WorkingHours" asp-action="Deleted">Working Hours</a></li>
+                                    </ul>
+                                </li>
                                 <li class="nav-item">
                                     <a class="nav-link text-dark" asp-controller="AuditLog" asp-action="Index"><i class="bi bi-journal-check"></i> Audit Log</a>
                                 </li>

@@ -8,126 +8,22 @@
 
 @if (!isAuthenticated)
 {
-    <section class="ord-hero">
-        <div class="ord-hero-inner">
-            <div class="ord-hero-text">
-                <span class="ord-badge"><i class="bi bi-heart-pulse-fill"></i> Modern Clinic Platform</span>
-                <h1>Healthcare at a single click</h1>
-                <p class="ord-hero-sub">
-                    Book appointments, track your check-ups, and communicate with your doctor
-                    without waiting in line. Simple, fast, and secure.
-                </p>
-                <div class="ord-hero-actions">
-                    <a asp-controller="Account" asp-action="Login" class="ord-btn ord-btn-primary">
-                        <i class="bi bi-box-arrow-in-right"></i> Log In
-                    </a>
-                    <a href="#ord-services" class="ord-btn ord-btn-ghost">
-                        Learn More
-                    </a>
-                </div>
-                <div class="ord-hero-stats">
-                    <div>
-                        <strong>24/7</strong>
-                        <span>Online Booking</span>
-                    </div>
-                    <div>
-                        <strong>3</strong>
-                        <span>System Roles</span>
-                    </div>
-                    <div>
-                        <strong>100%</strong>
-                        <span>Digital Records</span>
-                    </div>
-                </div>
-            </div>
-            <div class="ord-hero-visual">
-                <div class="ord-hero-card ord-hero-card-1">
-                    <i class="bi bi-calendar2-check-fill"></i>
-                    <div>
-                        <strong>Appointment Confirmed</strong>
-                        <span>Tomorrow, 10:30</span>
-                    </div>
-                </div>
-                <div class="ord-hero-card ord-hero-card-2">
-                    <i class="bi bi-person-badge-fill"></i>
-                    <div>
-                        <strong>Dr. Petrovska</strong>
-                        <span>Cardiology</span>
-                    </div>
-                </div>
-                <div class="ord-hero-circle"></div>
-            </div>
-        </div>
-    </section>
-
-    <section id="ord-services" class="ord-services">
-        <div class="ord-section-head">
-            <span class="ord-eyebrow">Services</span>
-            <h2>Everything you need in one place</h2>
-        </div>
-        <div class="ord-services-grid">
-            <div class="ord-service-card">
-                <div class="ord-service-icon ord-icon-blue"><i class="bi bi-calendar-plus"></i></div>
-                <h3>Online Booking</h3>
-                <p>Choose a doctor, specialty, and available slot in seconds, without phone calls.</p>
-            </div>
-            <div class="ord-service-card">
-                <div class="ord-service-icon ord-icon-green"><i class="bi bi-file-earmark-medical"></i></div>
-                <h3>Digital Medical Record</h3>
-                <p>Your complete medical history available in one place, updated after every visit.</p>
-            </div>
-            <div class="ord-service-card">
-                <div class="ord-service-icon ord-icon-amber"><i class="bi bi-bell"></i></div>
-                <h3>Real-Time Notifications</h3>
-                <p>Receive reminders and status updates for every scheduled appointment.</p>
-            </div>
-            <div class="ord-service-card">
-                <div class="ord-service-icon ord-icon-purple"><i class="bi bi-people"></i></div>
-                <h3>Team of Specialists</h3>
-                <p>Access to experienced doctors across multiple specialties, coordinated through a single system.</p>
-            </div>
-        </div>
-    </section>
-
-    <section class="ord-contact">
-        <div class="ord-contact-inner">
-            <div class="ord-contact-text">
-                <span class="ord-eyebrow ord-eyebrow-light">Contact</span>
-                <h2>Just one step away from your next appointment</h2>
-                <p>Find us or book through the platform — fast and queue-free.</p>
-            </div>
-            <div class="ord-contact-grid">
-                <div class="ord-contact-item">
-                    <i class="bi bi-geo-alt-fill"></i>
-                    <div>
-                        <strong>Address</strong>
-                        <span>12 Zdravstvena St, Skopje</span>
-                    </div>
-                </div>
-                <div class="ord-contact-item">
-                    <i class="bi bi-telephone-fill"></i>
-                    <div>
-                        <strong>Phone</strong>
-                        <span>02 3 123 456</span>
-                    </div>
-                </div>
-                <div class="ord-contact-item">
-                    <i class="bi bi-envelope-fill"></i>
-                    <div>
-                        <strong>Email</strong>
-                        <span>contact@ordinacija.mk</span>
-                    </div>
-                </div>
-                <div class="ord-contact-item">
-                    <i class="bi bi-clock-fill"></i>
-                    <div>
-                        <strong>Working Hours</strong>
-                        <span>Mon–Fri, 08:00–16:30</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
+    <div class="py-4">
+        <h1 class="h3">Ordinacija</h1>
+        <p class="text-muted">Appointment scheduling and patient records.</p>
+        <a asp-controller="Account" asp-action="Login" class="btn btn-primary">Log in</a>
+        <hr class="my-4" />
+        <dl class="row mb-0">
+            <dt class="col-sm-2">Address</dt>
+            <dd class="col-sm-10">12 Zdravstvena St, Skopje</dd>
+            <dt class="col-sm-2">Phone</dt>
+            <dd class="col-sm-10">02 3 123 456</dd>
+            <dt class="col-sm-2">Email</dt>
+            <dd class="col-sm-10">contact@ordinacija.mk</dd>
+            <dt class="col-sm-2">Working hours</dt>
+            <dd class="col-sm-10">Mon-Fri, 08:00-16:30</dd>
+        </dl>
+    </div>
 }
 else if (isPatient)
 {
