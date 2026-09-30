@@ -1,131 +1,126 @@
-﻿<!DOCTYPE html>
+﻿@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
+    var action = ViewContext.RouteData.Values["action"]?.ToString() ?? string.Empty;
+    bool isAuth = User.Identity != null && User.Identity.IsAuthenticated;
+    bool isAdmin = isAuth && User.IsInRole("Administrator");
+    bool isDoctor = isAuth && User.IsInRole("Doctor");
+    bool isStaff = isAdmin || isDoctor;
+    bool fullWidth = ViewData["FullWidth"] as bool? == true;
+    string dashboardAction = isAdmin ? "AdminDashboard" : "DoctorDashboard";
+    string roleName = isAdmin ? "Administrator" : isDoctor ? "Doctor" : "Patient";
+
+    string Active(string c, string a = "") =>
+        string.Equals(controller, c, StringComparison.OrdinalIgnoreCase)
+        && (a == "" || string.Equals(action, a, StringComparison.OrdinalIgnoreCase)) ? "active" : "";
+}
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - OrdinacijaWEB</title>
+    <title>@ViewData["Title"] - Ordinacija</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/OrdinacijaWEB.styles.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/clinic.css" asp-append-version="true" />
     @await RenderSectionAsync("Styles", required: false)
-    <style>
-        .field-valid {
-            border-color: #198754 !important;
-        }
-        .field-invalid {
-            border-color: #dc3545 !important;
-        }
-        .field-feedback {
-            font-size: 0.85rem;
-            margin-top: 4px;
-            display: none;
-        }
-        .field-feedback.valid {
-            color: #198754;
-        }
-        .field-feedback.invalid {
-            color: #dc3545;
-        }
-
-        .dropdown-item-notification:hover {
-            background-color: #f1f3f5;
-        }
-    </style>
 </head>
 <body>
     <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container-fluid">
-                <a class="navbar-brand fw-bold text-primary" asp-area="" asp-controller="Home" asp-action="Index">OrdinacijaWEB</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
+        <nav class="navbar navbar-expand-xl navbar-light site-nav">
+            <div class="container-xl">
+                <a class="navbar-brand" asp-controller="Home" asp-action="Index"><i class="bi bi-heart-pulse"></i> Ordinacija</a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
                     <span class="navbar-toggler-icon"></span>
                 </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
+                <div class="collapse navbar-collapse" id="mainNav">
+                    <ul class="navbar-nav me-auto mb-2 mb-xl-0">
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
+                            <a class="nav-link @Active("Home", "Index")" asp-controller="Home" asp-action="Index">Home</a>
                         </li>
-                        @if (User.Identity != null && User.Identity.IsAuthenticated)
+                        @if (!isAuth)
                         {
-                            @if (User.IsInRole("Administrator"))
+                            <li class="nav-item"><a class="nav-link" href="@Url.Action("Index", "Home")#statistics">Statistics</a></li>
+                            <li class="nav-item"><a class="nav-link" href="@Url.Action("Index", "Home")#doctors">Doctors</a></li>
+                            <li class="nav-item"><a class="nav-link" href="@Url.Action("Index", "Home")#contact">Contact</a></li>
+                        }
+                        else
+                        {
+                            @if (isStaff)
                             {
                                 <li class="nav-item">
-                                    <a class="nav-link text-dark" asp-controller="Home" asp-action="AdminDashboard">Dashboard</a>
+                                    <a class="nav-link @Active("Home", dashboardAction)" asp-controller="Home" asp-action="@dashboardAction">Dashboard</a>
                                 </li>
-                            }
-                            @if (User.IsInRole("Doctor") || User.IsInRole("Administrator"))
-                            {
                                 <li class="nav-item">
-                                    <a class="nav-link text-dark" asp-controller="Patients" asp-action="Index">Patients</a>
+                                    <a class="nav-link @Active("Patients")" asp-controller="Patients" asp-action="Index">Patients</a>
                                 </li>
-                            }
-                            @if (User.IsInRole("Doctor") || User.IsInRole("Administrator"))
-                            {
                                 <li class="nav-item">
-                                    <a class="nav-link text-dark" asp-controller="Doctors" asp-action="Index">Doctors</a>
+                                    <a class="nav-link @Active("Doctors")" asp-controller="Doctors" asp-action="Index">Doctors</a>
                                 </li>
                             }
                             <li class="nav-item">
-                                <a class="nav-link text-dark" asp-controller="Appointments" asp-action="Index">
-                                    @(User.IsInRole("Patient") ? "My Appointments" : "Appointments")
-                                </a>
+                                <a class="nav-link @(Active("Appointments", "Index"))" asp-controller="Appointments" asp-action="Index">@(User.IsInRole("Patient") ? "My Appointments" : "Appointments")</a>
                             </li>
                             <li class="nav-item">
-                                <a class="nav-link text-dark" asp-controller="Appointments" asp-action="FreeSlots">Available Appointments</a>
+                                <a class="nav-link @Active("Appointments", "FreeSlots")" asp-controller="Appointments" asp-action="FreeSlots">Available Appointments</a>
                             </li>
                             <li class="nav-item">
-                                <a class="nav-link text-dark" asp-controller="Reviews" asp-action="Index"><i class="bi bi-star"></i> Reviews</a>
+                                <a class="nav-link @Active("Reviews")" asp-controller="Reviews" asp-action="Index">Reviews</a>
                             </li>
-                            @if (User.IsInRole("Doctor") || User.IsInRole("Administrator"))
+                            @if (isStaff)
                             {
                                 <li class="nav-item">
-                                    <a class="nav-link text-dark" asp-controller="Schedule" asp-action="Day"><i class="bi bi-calendar2-day"></i> Schedule</a>
+                                    <a class="nav-link @Active("Schedule")" asp-controller="Schedule" asp-action="Day">Daily Schedule</a>
                                 </li>
-                            }
-                            @if (User.IsInRole("Doctor") || User.IsInRole("Administrator"))
-                            {
                                 <li class="nav-item">
-                                    <a class="nav-link text-dark" asp-controller="WorkingHours" asp-action="Index">Working Hours</a>
+                                    <a class="nav-link @Active("WorkingHours")" asp-controller="WorkingHours" asp-action="Index">Working Hours</a>
                                 </li>
                             }
-                            @if (User.IsInRole("Administrator"))
+                            @if (isAdmin)
                             {
                                 <li class="nav-item dropdown">
-                                    <a class="nav-link text-dark dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Deleted</a>
+                                    <a class="nav-link dropdown-toggle @(action == "Deleted" ? "active" : "")" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Deleted</a>
                                     <ul class="dropdown-menu">
                                         <li><a class="dropdown-item" asp-controller="Patients" asp-action="Deleted">Patients</a></li>
                                         <li><a class="dropdown-item" asp-controller="Doctors" asp-action="Deleted">Doctors</a></li>
                                         <li><a class="dropdown-item" asp-controller="Appointments" asp-action="Deleted">Appointments</a></li>
                                         <li><a class="dropdown-item" asp-controller="MedicalRecord" asp-action="Deleted">Medical Records</a></li>
                                         <li><a class="dropdown-item" asp-controller="Notifications" asp-action="Deleted">Notifications</a></li>
-                                        <li><a class="dropdown-item" asp-controller="WorkingHours" asp-action="Deleted">Working Hours</a></li>
                                     </ul>
                                 </li>
                                 <li class="nav-item">
-                                    <a class="nav-link text-dark" asp-controller="AuditLog" asp-action="Index"><i class="bi bi-journal-check"></i> Audit Log</a>
+                                    <a class="nav-link @Active("AuditLog")" asp-controller="AuditLog" asp-action="Index">Audit Log</a>
                                 </li>
                             }
                         }
                     </ul>
 
-                    <ul class="navbar-nav align-items-center">
-                        @if (User.Identity != null && User.Identity.IsAuthenticated)
+                    <ul class="navbar-nav align-items-xl-center">
+                        @if (isAuth)
                         {
                             <partial name="_NotificationsBell" />
-                            <li class="nav-item d-flex align-items-center mx-3">
-                                <span class="text-muted small">Hello, <strong>@User.Identity.Name</strong></span>
-                            </li>
-                            <li class="nav-item">
-                                <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
-                                    <button type="submit" class="btn btn-outline-danger btn-sm">Logout</button>
-                                </form>
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                    <i class="bi bi-person-circle me-1"></i>@User.Identity!.Name
+                                </a>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    <li><span class="dropdown-item-text small text-muted">Signed in as @roleName</span></li>
+                                    <li><hr class="dropdown-divider" /></li>
+                                    <li>
+                                        <form asp-controller="Account" asp-action="Logout" method="post">
+                                            <button type="submit" class="dropdown-item"><i class="bi bi-box-arrow-right me-2"></i>Logout</button>
+                                        </form>
+                                    </li>
+                                </ul>
                             </li>
                         }
                         else
                         {
+                            <li class="nav-item me-xl-2">
+                                <a class="nav-link" asp-controller="Account" asp-action="Register">Create account</a>
+                            </li>
                             <li class="nav-item">
-                                <a class="btn btn-outline-primary btn-sm" asp-controller="Account" asp-action="Login">Login</a>
+                                <a class="btn btn-primary" asp-controller="Account" asp-action="Login"><i class="bi bi-box-arrow-in-right me-1"></i>Login</a>
                             </li>
                         }
                     </ul>
@@ -133,45 +128,55 @@
             </div>
         </nav>
     </header>
-    <div class="container">
-        <main role="main" class="pb-3">
-            @RenderBody()
-        </main>
-    </div>
 
-    <footer class="border-top footer text-muted">
-        <div class="container">
-            &copy; 2026 - OrdinacijaWEB - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+    <main role="main">
+        @if (fullWidth)
+        {
+            @RenderBody()
+        }
+        else
+        {
+            <div class="container-xl page-container">
+                @RenderBody()
+            </div>
+        }
+    </main>
+
+    <footer class="site-footer">
+        <div class="container-xl d-flex flex-wrap justify-content-between gap-2">
+            <span>&copy; 2026 Ordinacija Health Clinic</span>
+            <a asp-controller="Home" asp-action="Privacy">Privacy</a>
         </div>
     </footer>
+
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
-    @if (User.Identity != null && User.Identity.IsAuthenticated)
+    @if (isAuth)
     {
         <script src="~/js/notifications.js"></script>
     }
     <script>
-        function showFieldValid(inputEl, message) {
-            var feedback = inputEl.next('.field-feedback');
-            inputEl.removeClass('field-invalid').addClass('field-valid');
-            feedback.removeClass('invalid').addClass('valid')
-                .html('<i class="bi bi-check-circle-fill"></i> ' + (message || 'Valid'))
-                .show();
-        }
+            function showFieldValid(inputEl, message) {
+                var feedback = inputEl.next('.field-feedback');
+                inputEl.removeClass('field-invalid').addClass('field-valid');
+                feedback.removeClass('invalid').addClass('valid')
+                    .html('<i class="bi bi-check-circle-fill"></i> ' + (message || 'Valid'))
+                    .show();
+            }
 
-        function showFieldInvalid(inputEl, message) {
-            var feedback = inputEl.next('.field-feedback');
-            inputEl.removeClass('field-valid').addClass('field-invalid');
-            feedback.removeClass('valid').addClass('invalid')
-                .html('<i class="bi bi-x-circle-fill"></i> ' + message)
-                .show();
-        }
+            function showFieldInvalid(inputEl, message) {
+                var feedback = inputEl.next('.field-feedback');
+                inputEl.removeClass('field-valid').addClass('field-invalid');
+                feedback.removeClass('valid').addClass('invalid')
+                    .html('<i class="bi bi-x-circle-fill"></i> ' + message)
+                    .show();
+            }
 
-        function clearFieldFeedback(inputEl) {
-            inputEl.removeClass('field-valid field-invalid');
-            inputEl.next('.field-feedback').hide();
-        }
+            function clearFieldFeedback(inputEl) {
+                inputEl.removeClass('field-valid field-invalid');
+                inputEl.next('.field-feedback').hide();
+            }
     </script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

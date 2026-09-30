@@ -1,210 +1,321 @@
 ﻿@model OrdinacijaWEB.Models.HomeViewModel
 @{
-    ViewData["Title"] = "Home";
     bool isAuthenticated = User.Identity != null && User.Identity.IsAuthenticated;
     bool isPatient = isAuthenticated && User.IsInRole("Patient");
+    bool isAdmin = isAuthenticated && User.IsInRole("Administrator");
     bool isDoctor = isAuthenticated && User.IsInRole("Doctor");
+    ViewData["Title"] = "Home";
+    ViewData["FullWidth"] = !isAuthenticated;
+    var stats = Model.PublicStats;
+
+    string StatusClass(string status) => status switch
+    {
+        "Scheduled" => "status-scheduled",
+        "In Progress" => "status-progress",
+        "Completed" => "status-completed",
+        "Canceled" => "status-canceled",
+        _ => "status-scheduled"
+    };
+
+    string Initials(string name) => string.Concat(
+        (name ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => char.ToUpperInvariant(p[0])));
 }
 
 @if (!isAuthenticated)
 {
-    <section class="rounded-3 text-white p-4 p-md-5 mt-3 mb-4" style="background:#0b3c6f">
-        <div class="row align-items-center g-4">
-            <div class="col-lg-7">
-                <h1 class="h2 fw-bold mb-2">Ordinacija Health Clinic</h1>
-                <p class="mb-4 opacity-75">Online appointment booking, patient records and doctor schedules in one place. The figures below are taken live from the clinic system.</p>
-                <a asp-controller="Account" asp-action="Login" class="btn btn-light me-2">Log in</a>
-                <a href="#statistics" class="btn btn-outline-light">View statistics</a>
-            </div>
-            <div class="col-lg-5">
-                <div class="rounded p-3 small" style="background:rgba(255,255,255,0.12)">
-                    <div class="d-flex justify-content-between py-1"><span class="opacity-75">Address</span><span>12 Zdravstvena St, Skopje</span></div>
-                    <div class="d-flex justify-content-between py-1"><span class="opacity-75">Phone</span><span>02 3 123 456</span></div>
-                    <div class="d-flex justify-content-between py-1"><span class="opacity-75">Email</span><span>contact@ordinacija.mk</span></div>
-                    <div class="d-flex justify-content-between py-1"><span class="opacity-75">Working hours</span><span>Mon-Fri, 08:00-16:30</span></div>
+    <section class="hero">
+        <div class="container-xl">
+            <div class="row align-items-center g-4">
+                <div class="col-lg-7">
+                    <span class="hero-tag"><i class="bi bi-hospital"></i> Ordinacija Health Clinic</span>
+                    <h1>Book your clinic visit online</h1>
+                    <p class="lead">Choose a doctor, pick a free time slot and follow your appointments from one account. The figures below are calculated from the clinic system.</p>
+                    <div class="d-flex flex-wrap gap-2">
+                        <a asp-controller="Account" asp-action="Login" class="btn btn-light btn-lg"><i class="bi bi-box-arrow-in-right me-1"></i>Login</a>
+                        <a asp-controller="Account" asp-action="Register" class="btn btn-outline-light btn-lg">Create account</a>
+                    </div>
+                </div>
+                <div class="col-lg-5">
+                    <div class="info-card">
+                        <div class="info-row"><i class="bi bi-geo-alt"></i><div><small>Address</small>12 Zdravstvena St, Skopje</div></div>
+                        <div class="info-row"><i class="bi bi-telephone"></i><div><small>Phone</small>02 3 123 456</div></div>
+                        <div class="info-row"><i class="bi bi-envelope"></i><div><small>Email</small>contact@ordinacija.mk</div></div>
+                        <div class="info-row"><i class="bi bi-clock"></i><div><small>Working hours</small>Mon-Fri, 08:00-16:30</div></div>
+                    </div>
                 </div>
             </div>
         </div>
     </section>
 
-    <div id="statistics" class="mb-4">
-        @if (Model.Stats != null)
-        {
-            <partial name="_StatsCharts" model="Model.Stats" />
-        }
-        else
-        {
-            <div class="alert alert-secondary">Statistics are temporarily unavailable.</div>
-        }
-    </div>
+    <section class="section" id="statistics">
+        <div class="container-xl">
+            <div class="section-head">
+                <span class="eyebrow">Clinic in numbers</span>
+                <h2>Statistics</h2>
+                <p>Aggregated figures only. No personal patient data is shown.</p>
+            </div>
+
+            @if (stats != null)
+            {
+                <div class="row g-3 mb-4">
+                    <div class="col-6 col-lg">
+                        <div class="kpi"><div class="kpi-label">Patients</div><div class="kpi-value" data-count="@stats.TotalPatients">0</div></div>
+                    </div>
+                    <div class="col-6 col-lg">
+                        <div class="kpi"><div class="kpi-label">Doctors</div><div class="kpi-value" data-count="@stats.TotalDoctors">0</div></div>
+                    </div>
+                    <div class="col-6 col-lg">
+                        <div class="kpi"><div class="kpi-label">Completed visits</div><div class="kpi-value" data-count="@stats.CompletedAppointments">0</div></div>
+                    </div>
+                    <div class="col-6 col-lg">
+                        <div class="kpi"><div class="kpi-label">This month</div><div class="kpi-value" data-count="@stats.AppointmentsThisMonth">0</div></div>
+                    </div>
+                    <div class="col-12 col-lg">
+                        <div class="kpi"><div class="kpi-label">Avg. per day</div><div class="kpi-value" data-count="@stats.AveragePerDay.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-decimals="1">0</div></div>
+                    </div>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-lg-7">
+                        <div class="panel">
+                            <div class="panel-head"><h2>Appointments over the last 12 months</h2></div>
+                            <div class="chart-box"><canvas id="monthlyChart"></canvas></div>
+                        </div>
+                    </div>
+                    <div class="col-lg-5">
+                        <div class="panel">
+                            <div class="panel-head"><h2>Most requested specialties</h2></div>
+                            @if (stats.TopSpecialties.Any())
+                            {
+                                <div class="chart-box"><canvas id="specialtyChart"></canvas></div>
+                            }
+                            else
+                            {
+                                <div class="empty-state"><i class="bi bi-bar-chart"></i>No appointment data yet.</div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="alert alert-secondary mb-0"><i class="bi bi-cloud-slash me-2"></i>Statistics are temporarily unavailable.</div>
+            }
+        </div>
+    </section>
+
+    <section class="section section-alt" id="doctors">
+        <div class="container-xl">
+            <div class="section-head">
+                <span class="eyebrow">Our team</span>
+                <h2>Doctors</h2>
+                <p>Log in to see free time slots and book a visit.</p>
+            </div>
+
+            @if (stats != null && stats.Doctors.Any())
+            {
+                <div class="row g-3">
+                    @foreach (var doctor in stats.Doctors)
+                    {
+                        <div class="col-md-6 col-lg-4">
+                            <div class="doctor-card">
+                                <div class="avatar">@Initials(doctor.Name)</div>
+                                <div>
+                                    <strong>Dr. @doctor.Name</strong>
+                                    <small>@(string.IsNullOrWhiteSpace(doctor.Specialty) ? "General practice" : doctor.Specialty)</small>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="empty-state"><i class="bi bi-person-badge"></i>Doctor information is not available right now.</div>
+            }
+        </div>
+    </section>
+
+    <section class="section" id="contact">
+        <div class="container-xl">
+            <div class="cta-band">
+                <div class="row align-items-center g-3">
+                    <div class="col-lg-8">
+                        <h2 class="h4 fw-bold mb-1">Contact the clinic</h2>
+                        <p class="mb-0 text-muted">12 Zdravstvena St, Skopje &middot; 02 3 123 456 &middot; contact@ordinacija.mk &middot; Mon-Fri, 08:00-16:30</p>
+                    </div>
+                    <div class="col-lg-4 text-lg-end">
+                        <a asp-controller="Account" asp-action="Login" class="btn btn-primary btn-lg"><i class="bi bi-box-arrow-in-right me-1"></i>Login</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
 }
 else if (isPatient)
 {
-    <div class="ord-dash">
-        <div class="ord-dash-head">
-            <div>
-                <h1>Welcome, @User.Identity!.Name</h1>
-                <p class="text-muted mb-0">A quick overview of your scheduled appointments.</p>
-            </div>
-            <a asp-controller="Appointments" asp-action="Create" class="ord-btn ord-btn-primary">
-                <i class="bi bi-plus-circle"></i> Book New Appointment
-            </a>
+    <div class="page-head">
+        <div>
+            <h1>Welcome, @User.Identity!.Name</h1>
+            <p>Your upcoming appointments at a glance.</p>
         </div>
+        <a asp-controller="Appointments" asp-action="Create" class="btn btn-primary"><i class="bi bi-calendar-plus me-1"></i>Book appointment</a>
+    </div>
 
-        @if (Model.LoadFailed)
-        {
-            <div class="ord-notice"><i class="bi bi-cloud-slash"></i> <span>We could not load your schedule because the clinic server is not responding. Please refresh in a moment.</span></div>
-        }
+    @if (Model.LoadFailed)
+    {
+        <div class="alert alert-warning"><i class="bi bi-cloud-slash me-2"></i>We could not load your appointments. Please refresh in a moment.</div>
+    }
 
-        <div class="ord-dash-grid">
-            <div class="ord-panel ord-panel-wide">
-                <div class="ord-panel-head">
-                    <h2><i class="bi bi-calendar2-week text-primary"></i> Upcoming Appointments</h2>
-                    <a asp-controller="Appointments" asp-action="Index" class="ord-link">All Appointments <i class="bi bi-arrow-right"></i></a>
+    <div class="row g-3">
+        <div class="col-lg-8">
+            <div class="panel">
+                <div class="panel-head">
+                    <h2>Upcoming appointments</h2>
+                    <a asp-controller="Appointments" asp-action="Index" class="panel-link">All appointments</a>
                 </div>
-
                 @if (Model.UpcomingAppointments.Any())
                 {
-                    <div class="ord-appt-list">
-                        @foreach (var appt in Model.UpcomingAppointments)
-                        {
-                            <div class="ord-appt-row">
-                                <div class="ord-appt-date">
-                                    <span class="ord-appt-day">@appt.AppointmentDate.ToString("dd")</span>
-                                    <span class="ord-appt-month">@appt.AppointmentDate.ToString("MMM")</span>
-                                </div>
-                                <div class="ord-appt-info">
-                                    <strong>Dr. @appt.DoctorName</strong>
-                                    <span class="text-muted">@appt.Specialty &middot; @appt.AppointmentTime.ToString(@"hh\:mm")</span>
-                                </div>
-                                <span class="ord-status-badge ord-status-scheduled">@appt.Status</span>
-                                <a asp-controller="Appointments" asp-action="Details" asp-route-id="@appt.Id" class="ord-appt-view">
-                                    <i class="bi bi-chevron-right"></i>
-                                </a>
+                    @foreach (var appt in Model.UpcomingAppointments)
+                    {
+                        <div class="appt-row">
+                            <div class="date-tile"><strong>@appt.AppointmentDate.ToString("dd")</strong><span>@appt.AppointmentDate.ToString("MMM")</span></div>
+                            <div class="appt-info">
+                                <strong>Dr. @appt.DoctorName</strong>
+                                <small>@appt.Specialty &middot; @appt.AppointmentTime.ToString(@"hh\:mm")</small>
                             </div>
-                        }
-                    </div>
+                            <span class="status @StatusClass(appt.Status)">@appt.Status</span>
+                            <a asp-controller="Appointments" asp-action="Details" asp-route-id="@appt.Id" class="appt-go" aria-label="View appointment"><i class="bi bi-chevron-right"></i></a>
+                        </div>
+                    }
                 }
                 else
                 {
-                    <div class="ord-empty">
+                    <div class="empty-state">
                         <i class="bi bi-calendar-x"></i>
-                        <p>You have no upcoming appointments scheduled.</p>
-                        <a asp-controller="Appointments" asp-action="Create" class="ord-btn ord-btn-primary ord-btn-sm">Book Appointment</a>
+                        <p class="mb-3">You have no upcoming appointments.</p>
+                        <a asp-controller="Appointments" asp-action="Create" class="btn btn-primary btn-sm">Book appointment</a>
                     </div>
                 }
             </div>
-
-            <div class="ord-panel">
-                <div class="ord-panel-head">
-                    <h2><i class="bi bi-lightning-charge text-warning"></i> Quick Actions</h2>
-                </div>
-                <div class="ord-quick-actions">
-                    <a asp-controller="Appointments" asp-action="Create" class="ord-quick-action">
-                        <i class="bi bi-calendar-plus text-primary"></i>
-                        <span>Book New Appointment</span>
-                    </a>
-                    <a asp-controller="Appointments" asp-action="FreeSlots" class="ord-quick-action">
-                        <i class="bi bi-search text-success"></i>
-                        <span>Browse Available Slots</span>
-                    </a>
-                    <a asp-controller="Appointments" asp-action="Index" class="ord-quick-action">
-                        <i class="bi bi-clock-history text-secondary"></i>
-                        <span>Appointment History</span>
-                    </a>
+        </div>
+        <div class="col-lg-4">
+            <div class="panel">
+                <div class="panel-head"><h2>Quick actions</h2></div>
+                <div class="d-grid gap-2">
+                    <a asp-controller="Appointments" asp-action="Create" class="quick-link"><i class="bi bi-calendar-plus"></i>Book appointment</a>
+                    <a asp-controller="Appointments" asp-action="FreeSlots" class="quick-link"><i class="bi bi-search"></i>Available slots</a>
+                    <a asp-controller="Appointments" asp-action="Index" class="quick-link"><i class="bi bi-clock-history"></i>Appointment history</a>
                 </div>
             </div>
         </div>
+    </div>
+}
+else if (isAdmin)
+{
+    <div class="page-head">
+        <div>
+            <h1>Welcome, @User.Identity!.Name</h1>
+            <p>Administrator workspace. Open the dashboard for clinic analytics.</p>
+        </div>
+    </div>
+
+    <div class="quick-grid">
+        <a asp-controller="Home" asp-action="AdminDashboard" class="quick-link"><i class="bi bi-speedometer2"></i>Dashboard</a>
+        <a asp-controller="Appointments" asp-action="Index" class="quick-link"><i class="bi bi-calendar3"></i>Appointments</a>
+        <a asp-controller="Patients" asp-action="Index" class="quick-link"><i class="bi bi-people"></i>Patients</a>
+        <a asp-controller="Doctors" asp-action="Index" class="quick-link"><i class="bi bi-person-badge"></i>Doctors</a>
+        <a asp-controller="WorkingHours" asp-action="Index" class="quick-link"><i class="bi bi-clock"></i>Doctor schedules</a>
+        <a asp-controller="Admin" asp-action="CreatePatient" class="quick-link"><i class="bi bi-person-plus"></i>Add patient</a>
+        <a asp-controller="AuditLog" asp-action="Index" class="quick-link"><i class="bi bi-journal-check"></i>Audit log</a>
     </div>
 }
 else if (isDoctor)
 {
-    <div class="ord-dash">
-        <div class="ord-dash-head">
-            <div>
-                <h1>Welcome, Dr. @User.Identity!.Name</h1>
-                <p class="text-muted mb-0">Your schedule for today, @DateTime.Today.ToString("dddd, dd MMMM yyyy")</p>
-            </div>
-            <div class="d-flex gap-2 flex-wrap">
-                <a asp-controller="Schedule" asp-action="Day" class="ord-btn ord-btn-primary">
-                    <i class="bi bi-calendar2-day"></i> Open Full Day Schedule
-                </a>
-                <a asp-controller="WorkingHours" asp-action="Index" class="ord-btn ord-btn-primary">
-                    <i class="bi bi-clock"></i> Working Hours
-                </a>
-            </div>
-        </div>
-
-        @if (Model.LoadFailed)
-        {
-            <div class="ord-notice"><i class="bi bi-cloud-slash"></i> <span>We could not load your schedule because the clinic server is not responding. Please refresh in a moment.</span></div>
-        }
-
-        <div class="ord-dash-grid">
-            <div class="ord-panel ord-panel-wide">
-                <div class="ord-panel-head">
-                    <h2><i class="bi bi-calendar2-day text-primary"></i> Today's Schedule</h2>
-                    <a asp-controller="Schedule" asp-action="Day" class="ord-link">Full day view <i class="bi bi-arrow-right"></i></a>
-                </div>
-
-                @if (Model.TodaysSchedule.Any())
-                {
-                    <div class="ord-appt-list">
-                        @foreach (var appt in Model.TodaysSchedule)
-                        {
-                            string statusClass = appt.Status switch
-                            {
-                                "Scheduled" => "ord-status-scheduled",
-                                "In Progress" => "ord-status-progress",
-                                "Completed" => "ord-status-completed",
-                                "Canceled" => "ord-status-canceled",
-                                _ => "ord-status-scheduled"
-                            };
-
-                            <div class="ord-appt-row">
-                                <div class="ord-appt-time">
-                                    @appt.AppointmentTime.ToString(@"hh\:mm")
-                                </div>
-                                <div class="ord-appt-info">
-                                    <strong>@appt.PatientName</strong>
-                                    <span class="text-muted">@appt.Specialty</span>
-                                </div>
-                                <span class="ord-status-badge @statusClass">@appt.Status</span>
-                                <a asp-controller="Appointments" asp-action="Details" asp-route-id="@appt.Id" class="ord-appt-view">
-                                    <i class="bi bi-chevron-right"></i>
-                                </a>
-                            </div>
-                        }
-                    </div>
-                }
-                else
-                {
-                    <div class="ord-empty">
-                        <i class="bi bi-calendar-check"></i>
-                        <p>You have no appointments scheduled for today.</p>
-                    </div>
-                }
-            </div>
-
-            <div class="ord-panel">
-                <div class="ord-panel-head">
-                    <h2><i class="bi bi-lightning-charge text-warning"></i> Quick Actions</h2>
-                </div>
-                <div class="ord-quick-actions">
-                    <a asp-controller="WorkingHours" asp-action="Index" class="ord-quick-action">
-                        <i class="bi bi-clock text-primary"></i>
-                        <span>Manage Working Hours</span>
-                    </a>
-                    <a asp-controller="Appointments" asp-action="Index" class="ord-quick-action">
-                        <i class="bi bi-list-check text-success"></i>
-                        <span>All My Appointments</span>
-                    </a>
-                    <a asp-controller="Patients" asp-action="Index" class="ord-quick-action">
-                        <i class="bi bi-people text-secondary"></i>
-                        <span>Patient List</span>
-                    </a>
-                </div>
-            </div>
+    <div class="page-head">
+        <div>
+            <h1>Welcome, Dr. @User.Identity!.Name</h1>
+            <p>@DateTime.Today.ToString("dddd, dd MMMM yyyy")</p>
         </div>
     </div>
+
+    <div class="quick-grid">
+        <a asp-controller="Home" asp-action="DoctorDashboard" class="quick-link"><i class="bi bi-speedometer2"></i>My dashboard</a>
+        <a asp-controller="Schedule" asp-action="Day" class="quick-link"><i class="bi bi-calendar2-day"></i>Daily schedule</a>
+        <a asp-controller="WorkingHours" asp-action="Index" class="quick-link"><i class="bi bi-clock"></i>Working hours</a>
+        <a asp-controller="Appointments" asp-action="Index" class="quick-link"><i class="bi bi-list-check"></i>Appointments</a>
+        <a asp-controller="Patients" asp-action="Index" class="quick-link"><i class="bi bi-people"></i>Patients</a>
+    </div>
+}
+
+@section Scripts {
+    @if (!isAuthenticated && stats != null)
+    {
+        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+        <script>
+            (function () {
+                Chart.defaults.font.family = '"Segoe UI", system-ui, sans-serif';
+                Chart.defaults.color = '#5f7280';
+
+                new Chart(document.getElementById('monthlyChart'), {
+                    type: 'bar',
+                    data: {
+                        labels: @Json.Serialize(stats.Monthly.Select(x => x.Label)),
+                        datasets: [{ label: 'Appointments', data: @Json.Serialize(stats.Monthly.Select(x => x.Count)), backgroundColor: '#0f6e6a', borderRadius: 4 }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: { y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#e6eef1' } }, x: { grid: { display: false } } }
+                    }
+                });
+
+                var specialtyCanvas = document.getElementById('specialtyChart');
+                if (specialtyCanvas) {
+                    new Chart(specialtyCanvas, {
+                        type: 'bar',
+                        data: {
+                            labels: @Json.Serialize(stats.TopSpecialties.Select(x => x.Label)),
+                            datasets: [{ label: 'Appointments', data: @Json.Serialize(stats.TopSpecialties.Select(x => x.Count)), backgroundColor: '#4c9f9a', borderRadius: 4 }]
+                        },
+                        options: {
+                            indexAxis: 'y',
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: { legend: { display: false } },
+                            scales: { x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#e6eef1' } }, y: { grid: { display: false } } }
+                        }
+                    });
+                }
+
+                function runCounters() {
+                    $('[data-count]').each(function () {
+                        var $el = $(this);
+                        var target = parseFloat($el.attr('data-count')) || 0;
+                        var decimals = parseInt($el.attr('data-decimals') || '0', 10);
+                        $({ value: 0 }).animate({ value: target }, {
+                            duration: 1200,
+                            easing: 'swing',
+                            step: function (now) { $el.text(now.toFixed(decimals)); },
+                            complete: function () { $el.text(target.toFixed(decimals)); }
+                        });
+                    });
+                }
+
+                var section = document.getElementById('statistics');
+                if ('IntersectionObserver' in window && section) {
+                    var observer = new IntersectionObserver(function (entries) {
+                        if (entries[0].isIntersecting) {
+                            runCounters();
+                            observer.disconnect();
+                        }
+                    }, { threshold: 0.25 });
+                    observer.observe(section);
+                } else {
+                    runCounters();
+                }
+            })();
+        </script>
+    }
 }

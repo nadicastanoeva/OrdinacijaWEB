@@ -6,103 +6,102 @@
 
 <div class="row g-3 mb-4">
     <div class="col-6 col-lg">
-        <div class="card h-100 p-3">
-            <div class="text-muted small">Doctors</div>
-            <div class="fs-3 fw-bold">@Model.Doctors</div>
+        <div class="kpi">
+            <div class="kpi-label"><i class="bi bi-person-badge kpi-icon me-1"></i>Doctors</div>
+            <div class="kpi-value">@Model.Doctors</div>
         </div>
     </div>
     <div class="col-6 col-lg">
-        <div class="card h-100 p-3">
-            <div class="text-muted small">Registered patients</div>
-            <div class="fs-3 fw-bold">@Model.Patients</div>
+        <div class="kpi">
+            <div class="kpi-label"><i class="bi bi-people kpi-icon me-1"></i>Patients</div>
+            <div class="kpi-value">@Model.Patients</div>
         </div>
     </div>
     <div class="col-6 col-lg">
-        <div class="card h-100 p-3">
-            <div class="text-muted small">Total appointments</div>
-            <div class="fs-3 fw-bold">@Model.TotalAppointments</div>
+        <div class="kpi">
+            <div class="kpi-label"><i class="bi bi-calendar3 kpi-icon me-1"></i>Appointments</div>
+            <div class="kpi-value">@Model.TotalAppointments</div>
         </div>
     </div>
     <div class="col-6 col-lg">
-        <div class="card h-100 p-3">
-            <div class="text-muted small">Upcoming appointments</div>
-            <div class="fs-3 fw-bold">@Model.UpcomingAppointments</div>
+        <div class="kpi">
+            <div class="kpi-label"><i class="bi bi-calendar-event kpi-icon me-1"></i>Upcoming</div>
+            <div class="kpi-value">@Model.UpcomingAppointments</div>
         </div>
     </div>
     <div class="col-12 col-lg">
-        <div class="card h-100 p-3">
-            <div class="text-muted small">Completed appointments</div>
-            <div class="fs-3 fw-bold">@Model.CompletedAppointments</div>
+        <div class="kpi">
+            <div class="kpi-label"><i class="bi bi-check2-circle kpi-icon me-1"></i>Completed</div>
+            <div class="kpi-value">@Model.CompletedAppointments</div>
         </div>
     </div>
 </div>
 
 <div class="row g-3 mb-4">
     <div class="col-lg-8">
-        <div class="card h-100">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h2 class="h6 mb-0">Scheduled appointments</h2>
-                    <div class="btn-group btn-group-sm" role="group">
-                        <button type="button" class="btn btn-primary" data-trend="monthly">Monthly</button>
-                        <button type="button" class="btn btn-outline-primary" data-trend="weekly">Weekly</button>
-                    </div>
+        <div class="panel">
+            <div class="panel-head">
+                <h2>Scheduled appointments</h2>
+                <div class="btn-group btn-group-sm" role="group">
+                    <button type="button" class="btn btn-primary" data-trend="monthly">Monthly</button>
+                    <button type="button" class="btn btn-outline-primary" data-trend="weekly">Weekly</button>
                 </div>
-                <div style="height:320px">
-                    <canvas id="trendChart"></canvas>
-                </div>
-                <div class="text-muted small mt-2" id="trendCaption">Last 9 months, current month and next 2 months.</div>
             </div>
+            <div class="chart-box">
+                <canvas id="trendChart"></canvas>
+            </div>
+            <div class="text-muted small mt-2" id="trendCaption">Last 9 months, current month and next 2 months.</div>
         </div>
     </div>
     <div class="col-lg-4">
-        <div class="card h-100">
-            <div class="card-body">
-                <h2 class="h6 mb-3">Appointments by specialty</h2>
-                @if (Model.BySpecialty.Any())
-                {
-                    <div style="height:320px">
-                        <canvas id="specialtyChart"></canvas>
-                    </div>
-                }
-                else
-                {
-                    <p class="text-muted small mb-0">No appointment data yet.</p>
-                }
-            </div>
+        <div class="panel">
+            <div class="panel-head"><h2>Appointments by specialty</h2></div>
+            @if (Model.BySpecialty.Any())
+            {
+                <div class="chart-box">
+                    <canvas id="specialtyChart"></canvas>
+                </div>
+            }
+            else
+            {
+                <div class="empty-state"><i class="bi bi-pie-chart"></i>No appointment data yet.</div>
+            }
         </div>
     </div>
 </div>
 
-<div class="card mb-4">
-    <div class="card-body">
-        <h2 class="h6 mb-3">Appointments by status</h2>
-        @if (Model.ByStatus.Any() && statusTotal > 0)
+<div class="panel mb-4">
+    <div class="panel-head"><h2>Appointments by status</h2></div>
+    @if (Model.ByStatus.Any() && statusTotal > 0)
+    {
+        @foreach (var status in Model.ByStatus)
         {
-            @foreach (var status in Model.ByStatus)
-            {
-                int percent = (int)Math.Round(status.Count * 100.0 / statusTotal);
-                <div class="mb-2">
-                    <div class="d-flex justify-content-between small">
-                        <span>@status.Label</span>
-                        <span class="text-muted">@status.Count (@percent%)</span>
-                    </div>
-                    <div class="progress" style="height:8px">
-                        <div class="progress-bar" role="progressbar" style="width:@percent%"></div>
-                    </div>
+            int percent = (int)Math.Round(status.Count * 100.0 / statusTotal);
+            <div class="mb-3">
+                <div class="d-flex justify-content-between small mb-1">
+                    <span>@status.Label</span>
+                    <span class="text-muted">@status.Count (@percent%)</span>
                 </div>
-            }
+                <div class="progress" style="height:8px">
+                    <div class="progress-bar" role="progressbar" style="width:@percent%" aria-valuenow="@percent" aria-valuemin="0" aria-valuemax="100"></div>
+                </div>
+            </div>
         }
-        else
-        {
-            <p class="text-muted small mb-0">No appointment data yet.</p>
-        }
-    </div>
+    }
+    else
+    {
+        <div class="empty-state"><i class="bi bi-bar-chart"></i>No appointment data yet.</div>
+    }
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <script>
     (function () {
+        var teal = '#0f6e6a';
+        var palette = ['#0f6e6a', '#4c9f9a', '#8bc4c0', '#c8963e', '#5f7280', '#2b6f94', '#a7b6bf', '#22624a'];
+        Chart.defaults.font.family = '"Segoe UI", system-ui, sans-serif';
+        Chart.defaults.color = '#5f7280';
+
         var series = {
             monthly: {
                 labels: @Json.Serialize(Model.Monthly.Select(x => x.Label)),
@@ -120,13 +119,13 @@
             type: 'bar',
             data: {
                 labels: series.monthly.labels,
-                datasets: [{ label: 'Appointments', data: series.monthly.values, backgroundColor: '#0d6efd', borderRadius: 3 }]
+                datasets: [{ label: 'Appointments', data: series.monthly.values, backgroundColor: teal, borderRadius: 4 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: { legend: { display: false } },
-                scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+                scales: { y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#e6eef1' } }, x: { grid: { display: false } } }
             }
         });
 
@@ -148,17 +147,20 @@
         var specialtyCanvas = document.getElementById('specialtyChart');
         if (specialtyCanvas) {
             new Chart(specialtyCanvas, {
-                type: 'pie',
+                type: 'doughnut',
                 data: {
                     labels: @Json.Serialize(Model.BySpecialty.Select(x => x.Label)),
                     datasets: [{
                         data: @Json.Serialize(Model.BySpecialty.Select(x => x.Count)),
-                        backgroundColor: ['#0d6efd', '#20c997', '#6f42c1', '#fd7e14', '#0dcaf0', '#dc3545', '#ffc107', '#6c757d', '#198754', '#d63384']
+                        backgroundColor: palette,
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
                     }]
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
+                    cutout: '60%',
                     plugins: { legend: { position: 'bottom' } }
                 }
             });

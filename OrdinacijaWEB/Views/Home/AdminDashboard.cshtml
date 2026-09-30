@@ -1,32 +1,27 @@
 ﻿@model OrdinacijaWEB.Models.StatsViewModel
 
 @{
-    ViewData["Title"] = "Admin Dashboard";
+    ViewData["Title"] = "Dashboard";
 }
 
-<div class="container-fluid py-3">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <div>
-            <h1 class="h4 mb-1">Admin Dashboard</h1>
-            <p class="text-muted small mb-0">Overview of clinic activity, based on the data currently in the system.</p>
-        </div>
-        <span class="badge bg-secondary">@User.Identity?.Name (Administrator)</span>
+<div class="page-head">
+    <div>
+        <h1>Dashboard</h1>
+        <p>Clinic analytics and statistics, visible to administrators only.</p>
     </div>
-
-    <div class="d-flex flex-wrap gap-2 mb-4">
-        <a asp-controller="Admin" asp-action="CreatePatient" class="btn btn-primary">Add New Patient</a>
-        <a asp-controller="Appointments" asp-action="Index" class="btn btn-outline-primary">Appointments</a>
-        <a asp-controller="Patients" asp-action="Index" class="btn btn-outline-secondary">Patients</a>
-        <a asp-controller="Doctors" asp-action="Index" class="btn btn-outline-secondary">Doctors</a>
-        <a asp-controller="AuditLog" asp-action="Index" class="btn btn-outline-secondary">Audit Log</a>
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-controller="Admin" asp-action="CreatePatient" class="btn btn-primary"><i class="bi bi-person-plus me-1"></i>Add patient</a>
+        <a asp-controller="Appointments" asp-action="Index" class="btn btn-outline-secondary">Appointments</a>
+        <a asp-controller="WorkingHours" asp-action="Index" class="btn btn-outline-secondary">Doctor schedules</a>
+        <a asp-controller="AuditLog" asp-action="Index" class="btn btn-outline-secondary">Audit log</a>
     </div>
-
-    @if (Model != null)
-    {
-        <partial name="_StatsCharts" model="Model" />
-    }
-    else
-    {
-        <div class="alert alert-warning">Statistics could not be loaded from the API.</div>
-    }
 </div>
+
+@if (Model != null)
+{
+    <partial name="_StatsCharts" model="Model" />
+}
+else
+{
+    <div class="alert alert-warning"><i class="bi bi-cloud-slash me-2"></i>Statistics could not be loaded from the API.</div>
+}

@@ -5,86 +5,92 @@
     string search = ViewBag.Search as string ?? string.Empty;
     string sort = ViewBag.Sort as string ?? "name";
     bool isDesc = (bool)(ViewBag.Desc ?? false);
+    bool isAdmin = User.IsInRole("Administrator");
 
     string SortUrl(string column) => Url.Action("Index", new { search, sort = column, desc = sort == column && !isDesc, page = 1, pageSize = Model.PageSize })!;
     string Mark(string column) => sort == column ? (isDesc ? " (desc)" : " (asc)") : string.Empty;
 }
 
-<div class="container-fluid py-3">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2 class="h4 mb-0">Doctors</h2>
-        @if (User.IsInRole("Administrator"))
-        {
-            <div class="d-flex gap-2">
-                <a asp-action="Deleted" class="btn btn-outline-secondary">Deleted Doctors</a>
-                <a asp-action="Create" class="btn btn-primary">New Doctor</a>
-            </div>
-        }
+<div class="page-head">
+    <div>
+        <h1>Doctors</h1>
+        <p>@Model.TotalCount doctors in the clinic.</p>
     </div>
+    @if (isAdmin)
+    {
+        <div class="d-flex gap-2">
+            <a asp-action="Deleted" class="btn btn-outline-secondary">Deleted doctors</a>
+            <a asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>New doctor</a>
+        </div>
+    }
+</div>
 
-    <form method="get" class="row g-2 mb-3">
-        <input type="hidden" name="sort" value="@sort" />
-        <input type="hidden" name="desc" value="@isDesc.ToString().ToLowerInvariant()" />
-        <div class="col-md-6">
+<form method="get" class="row g-2 mb-3">
+    <input type="hidden" name="sort" value="@sort" />
+    <input type="hidden" name="desc" value="@isDesc.ToString().ToLowerInvariant()" />
+    <div class="col-md-6">
+        <div class="input-group">
+            <span class="input-group-text"><i class="bi bi-search"></i></span>
             <input type="text" name="search" value="@search" class="form-control" placeholder="Search by name, specialty or phone" />
         </div>
-        <div class="col-md-2">
-            <select name="pageSize" class="form-select" onchange="this.form.submit()">
-                @foreach (var size in new[] { 10, 25, 50 })
-                {
-                    <option value="@size" selected="@(Model.PageSize == size)">@size per page</option>
-                }
-            </select>
-        </div>
-        <div class="col-auto">
-            <button type="submit" class="btn btn-primary">Search</button>
-            <a asp-action="Index" class="btn btn-outline-secondary">Reset</a>
-        </div>
-    </form>
-
-    <div class="card">
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th><a href="@SortUrl("name")" class="text-decoration-none text-dark">Name@Mark("name")</a></th>
-                        <th><a href="@SortUrl("specialty")" class="text-decoration-none text-dark">Specialty@Mark("specialty")</a></th>
-                        <th><a href="@SortUrl("phone")" class="text-decoration-none text-dark">Phone@Mark("phone")</a></th>
-                        <th class="text-end">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @if (Model.Items.Any())
-                    {
-                        @foreach (var item in Model.Items)
-                        {
-                            <tr>
-                                <td>Dr. @item.FullName</td>
-                                <td>@item.Specialty</td>
-                                <td>@(string.IsNullOrEmpty(item.Phone) ? "-" : item.Phone)</td>
-                                <td class="text-end">
-                                    <div class="btn-group btn-group-sm">
-                                        <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-outline-secondary">Details</a>
-                                        @if (User.IsInRole("Administrator"))
-                                        {
-                                            <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-outline-secondary">Edit</a>
-                                            <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('Delete this doctor?');">
-                                                <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
-                                            </form>
-                                        }
-                                    </div>
-                                </td>
-                            </tr>
-                        }
-                    }
-                    else
-                    {
-                        <tr><td colspan="4" class="text-center text-muted py-4">No doctors found.</td></tr>
-                    }
-                </tbody>
-            </table>
-        </div>
     </div>
+    <div class="col-6 col-md-2">
+        <select name="pageSize" class="form-select" onchange="this.form.submit()">
+            @foreach (var size in new[] { 10, 25, 50 })
+            {
+                <option value="@size" selected="@(Model.PageSize == size)">@size per page</option>
+            }
+        </select>
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-primary">Search</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">Reset</a>
+    </div>
+</form>
 
-    <partial name="_Pager" model="(Model.PageNumber, Model.TotalPages, Model.TotalCount, Model.PageSize)" />
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th class="ps-4"><a href="@SortUrl("name")" class="text-decoration-none text-reset">Name@Mark("name")</a></th>
+                    <th><a href="@SortUrl("specialty")" class="text-decoration-none text-reset">Specialty@Mark("specialty")</a></th>
+                    <th><a href="@SortUrl("phone")" class="text-decoration-none text-reset">Phone@Mark("phone")</a></th>
+                    <th class="text-end pe-4">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Items.Any())
+                {
+                    @foreach (var item in Model.Items)
+                    {
+                        <tr>
+                            <td class="ps-4 fw-semibold">Dr. @item.FullName</td>
+                            <td>@item.Specialty</td>
+                            <td>@(string.IsNullOrEmpty(item.Phone) ? "-" : item.Phone)</td>
+                            <td class="text-end pe-4">
+                                <div class="d-inline-flex flex-wrap justify-content-end gap-2">
+                                    <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary">Details</a>
+                                    @if (isAdmin)
+                                    {
+                                        <a asp-controller="WorkingHours" asp-action="Index" asp-route-doctorId="@item.Id" class="btn btn-sm btn-outline-primary"><i class="bi bi-clock me-1"></i>Schedule</a>
+                                        <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary">Edit</a>
+                                        <form asp-action="Delete" asp-route-id="@item.Id" method="post" onsubmit="return confirm('Delete this doctor?');">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                        </form>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr><td colspan="4"><div class="empty-state"><i class="bi bi-person-badge"></i>No doctors found.</div></td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
 </div>
+
+<partial name="_Pager" model="(Model.PageNumber, Model.TotalPages, Model.TotalCount, Model.PageSize)" />

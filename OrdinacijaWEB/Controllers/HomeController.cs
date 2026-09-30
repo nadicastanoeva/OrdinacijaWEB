@@ -1,10 +1,11 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using OrdinacijaWEB.Models;
 using OrdinacijaWEB.Repositories;
 using OrdinacijaWEB.Utils;
 using System.Diagnostics;
-using Microsoft.AspNetCore.Diagnostics;
+using System.Globalization;
 using System.Net.Http.Json;
 
 namespace OrdinacijaWEB.Controllers
@@ -24,84 +25,66 @@ namespace OrdinacijaWEB.Controllers
             _apiClient = httpClientFactory.CreateClient("OrdinacijaAPI");
         }
 
-        private async Task<StatsViewModel?> LoadStatsAsync()
+        private async Task<T?> LoadAsync<T>(string url) where T : class
         {
             try
             {
-                return await _apiClient.GetFromJsonAsync<StatsViewModel>("api/stats/overview");
+                return await _apiClient.GetFromJsonAsync<T>(url);
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Could not load statistics");
+                _logger.LogWarning(ex, "Could not load {Url}", url);
                 return null;
             }
         }
 
+        private async Task<int> ResolveDoctorIdAsync()
+        {
+            if (int.TryParse(User.FindFirst("DoctorId")?.Value, out int claimId) && claimId > 0)
+            {
+                return claimId;
+            }
+
+            var doctors = await _repository.GetDoctorsAsync();
+            return DoctorMatcher.FindByUsername(doctors, User.Identity?.Name)?.Id ?? 0;
+        }
+
         public async Task<IActionResult> Index()
         {
-            if (User.Identity != null && User.Identity.IsAuthenticated && User.IsInRole("Administrator"))
-            {
-                return RedirectToAction(nameof(AdminDashboard));
-            }
-
             var model = new HomeViewModel();
-            if (User.Identity == null || !User.Identity.IsAuthenticated)
+
+            if (User.Identity?.IsAuthenticated != true)
             {
-                model.Stats = await LoadStatsAsync();
+                model.PublicStats = await LoadAsync<PublicStatsViewModel>("api/publicstats");
+                return View(model);
             }
 
-            if (User.Identity != null && User.Identity.IsAuthenticated)
+            if (User.IsInRole("Patient"))
             {
                 try
                 {
-                    if (User.IsInRole("Patient"))
+                    if (int.TryParse(User.FindFirst("PatientId")?.Value, out int patientId))
                     {
-                        var patClaim = User.FindFirst("PatientId")?.Value;
-                        if (int.TryParse(patClaim, out int patId))
+                        var filter = new AppointmentFilterModel
                         {
-                            var filter = new AppointmentFilterModel
-                            {
-                                PatientId = patId,
-                                FromDate = DateTime.Today,
-                                PageNumber = 1,
-                                PageSize = 5
-                            };
+                            PatientId = patientId,
+                            FromDate = DateTime.Today,
+                            PageNumber = 1,
+                            PageSize = 5
+                        };
 
-                            var result = await _repository.GetFilteredAppointmentsAsync(filter);
-                            model.UpcomingAppointments = (result?.Items ?? new List<AppointmentViewModel>())
-                                .Where(a => a.Status == "Scheduled")
-                                .OrderBy(a => a.AppointmentDate)
-                                .ThenBy(a => a.AppointmentTime)
-                                .Take(5)
-                                .ToList();
-                        }
-                    }
-                    else if (User.IsInRole("Doctor"))
-                    {
-                        int docId = 0;
-                        var docClaim = User.FindFirst("DoctorId")?.Value;
-                        if (int.TryParse(docClaim, out int parsedId))
-                        {
-                            docId = parsedId;
-                        }
-                        else
-                        {
-                            var doctors = await _repository.GetDoctorsAsync();
-                            var doctor = DoctorMatcher.FindByUsername(doctors, User.Identity.Name);
-                            docId = doctor?.Id ?? 0;
-                        }
-
-                        if (docId > 0)
-                        {
-                            var today = await _repository.GetDailyScheduleAsync(docId, DateTime.Today);
-                            model.TodaysSchedule = today.OrderBy(a => a.AppointmentTime).ToList();
-                            model.DoctorId = docId;
-                        }
+                        var result = await _repository.GetFilteredAppointmentsAsync(filter);
+                        model.UpcomingAppointments = (result?.Items ?? new List<AppointmentViewModel>())
+                            .Where(a => a.Status == "Scheduled")
+                            .OrderBy(a => a.AppointmentDate)
+                            .ThenBy(a => a.AppointmentTime)
+                            .Take(5)
+                            .ToList();
                     }
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogWarning(ex, "Could not load dashboard data for user {User}", User.Identity?.Name);
+                    _logger.LogWarning(ex, "Could not load home data for user {User}", User.Identity?.Name);
                     model.LoadFailed = true;
                 }
             }
@@ -112,7 +95,72 @@ namespace OrdinacijaWEB.Controllers
         [Authorize(Roles = "Administrator")]
         public async Task<IActionResult> AdminDashboard()
         {
-            return View(await LoadStatsAsync());
+            return View(await LoadAsync<StatsViewModel>("api/stats/overview"));
+        }
+
+        [Authorize(Roles = "Doctor")]
+        public async Task<IActionResult> DoctorDashboard()
+        {
+            var model = new DoctorDashboardViewModel();
+
+            try
+            {
+                int doctorId = await ResolveDoctorIdAsync();
+                if (doctorId <= 0)
+                {
+                    model.DoctorNotResolved = true;
+                    return View(model);
+                }
+
+                model.DoctorId = doctorId;
+                var doctor = await _repository.GetDoctorByIdAsync(doctorId);
+                model.DoctorName = doctor?.FullName ?? string.Empty;
+
+                var all = await _repository.GetAllFilteredAppointmentsAsync(new AppointmentFilterModel { DoctorId = doctorId });
+                var today = DateTime.Today;
+
+                model.TotalAppointments = all.Count;
+                model.PatientCount = all.Select(a => a.PatientId).Distinct().Count();
+                model.ScheduledCount = all.Count(a => a.Status == "Scheduled");
+                model.CompletedCount = all.Count(a => a.Status == "Completed");
+                model.CanceledCount = all.Count(a => a.Status == "Canceled");
+
+                model.UpcomingAppointments = all
+                    .Where(a => a.Status == "Scheduled" && a.AppointmentDate.Date >= today)
+                    .OrderBy(a => a.AppointmentDate)
+                    .ThenBy(a => a.AppointmentTime)
+                    .Take(6)
+                    .ToList();
+
+                var todays = await _repository.GetDailyScheduleAsync(doctorId, today);
+                model.TodaysSchedule = todays.OrderBy(a => a.AppointmentTime).ToList();
+
+                var firstMonth = new DateTime(today.Year, today.Month, 1).AddMonths(-5);
+                for (int i = 0; i < 6; i++)
+                {
+                    var start = firstMonth.AddMonths(i);
+                    var end = start.AddMonths(1);
+                    model.Monthly.Add(new LabelCount
+                    {
+                        Label = start.ToString("MMM yy", CultureInfo.InvariantCulture),
+                        Count = all.Count(a => a.Status != "Canceled" && a.AppointmentDate >= start && a.AppointmentDate < end)
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not load doctor dashboard for user {User}", User.Identity?.Name);
+                model.LoadFailed = true;
+            }
+
+            return View(model);
+        }
+
+        [AllowAnonymous]
+        [Route("Account/AccessDenied")]
+        public IActionResult AccessDenied()
+        {
+            return View();
         }
 
         public IActionResult Privacy()

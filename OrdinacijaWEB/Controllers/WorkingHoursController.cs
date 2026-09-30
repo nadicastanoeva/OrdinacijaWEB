@@ -1,16 +1,18 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Rendering;
 using OrdinacijaWEB.Models;
 using OrdinacijaWEB.Repositories;
 using OrdinacijaWEB.Utils;
 using System.Net.Http.Json;
+using System.Text.RegularExpressions;
 
 namespace OrdinacijaWEB.Controllers
 {
     [Authorize(Roles = "Doctor,Administrator")]
     public class WorkingHoursController : Controller
     {
+        private static readonly Regex WorkDaysPattern = new(@"^[1-7](,[1-7])*$", RegexOptions.Compiled);
+
         private readonly IDoctorWorkingHoursRepository _workingHoursRepository;
         private readonly IAppointmentRepository _appointmentRepository;
         private readonly HttpClient _httpClient;
@@ -43,6 +45,18 @@ namespace OrdinacijaWEB.Controllers
             return doctorId ?? 0;
         }
 
+        private async Task<Doctor?> LoadDoctorAsync(int doctorId)
+        {
+            try
+            {
+                return await _httpClient.GetFromJsonAsync<Doctor>($"api/doctors/{doctorId}");
+            }
+            catch (HttpRequestException)
+            {
+                return null;
+            }
+        }
+
         public async Task<IActionResult> Index(int? doctorId)
         {
             int resolvedDoctorId = await ResolveDoctorIdAsync(doctorId);
@@ -50,22 +64,29 @@ namespace OrdinacijaWEB.Controllers
             if (User.IsInRole("Administrator"))
             {
                 var doctors = await _appointmentRepository.GetDoctorsAsync();
-                ViewBag.Doctors = doctors?.Select(d => new SelectListItem
-                {
-                    Value = d.Id.ToString(),
-                    Text = !string.IsNullOrEmpty(d.FirstName) ? $"{d.FirstName} {d.LastName}" : d.FullName ?? $"Doctor #{d.Id}",
-                    Selected = d.Id == resolvedDoctorId
-                }).ToList() ?? new List<SelectListItem>();
+                ViewBag.DoctorList = (doctors ?? Enumerable.Empty<Doctor>())
+                    .OrderBy(d => d.LastName)
+                    .ThenBy(d => d.FirstName)
+                    .ToList();
             }
 
-            ViewBag.SelectedDoctorId = resolvedDoctorId;
+            ViewBag.SelectedDoctorId = 0;
 
             if (resolvedDoctorId <= 0)
             {
                 return View(new WorkingHoursPageViewModel());
             }
 
-            var doctor = await _httpClient.GetFromJsonAsync<Doctor>($"api/doctors/{resolvedDoctorId}");
+            var doctor = await LoadDoctorAsync(resolvedDoctorId);
+            if (doctor == null)
+            {
+                ViewBag.LoadError = true;
+                return View(new WorkingHoursPageViewModel());
+            }
+
+            ViewBag.SelectedDoctorId = resolvedDoctorId;
+            ViewBag.DoctorName = $"Dr. {doctor.FullName}";
+            ViewBag.DoctorSpecialty = doctor.Specialty;
 
             var fromDate = DateTime.Today;
             var toDate = DateTime.Today.AddDays(90);
@@ -74,9 +95,9 @@ namespace OrdinacijaWEB.Controllers
             var model = new WorkingHoursPageViewModel
             {
                 DoctorId = resolvedDoctorId,
-                DefaultStartTime = doctor?.WorkStartTime ?? new TimeSpan(8, 0, 0),
-                DefaultEndTime = doctor?.WorkEndTime ?? new TimeSpan(16, 0, 0),
-                DefaultWorkDays = string.IsNullOrWhiteSpace(doctor?.WorkDays) ? "1,2,3,4,5" : doctor.WorkDays,
+                DefaultStartTime = doctor.WorkStartTime,
+                DefaultEndTime = doctor.WorkEndTime,
+                DefaultWorkDays = string.IsNullOrWhiteSpace(doctor.WorkDays) ? "1,2,3,4,5" : doctor.WorkDays,
                 Exceptions = exceptions.OrderBy(e => e.WorkDate).ToList()
             };
 
@@ -87,43 +108,100 @@ namespace OrdinacijaWEB.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SaveDefaultHours(int doctorId, string startTime, string endTime, string? workDays)
         {
-            var doctor = await _httpClient.GetFromJsonAsync<Doctor>($"api/doctors/{doctorId}");
+            int resolvedId = await ResolveDoctorIdAsync(doctorId);
+            if (resolvedId <= 0)
+            {
+                return Json(new { success = false, message = "Doctor not found." });
+            }
+
+            if (!TimeSpan.TryParse(startTime, out var start) || !TimeSpan.TryParse(endTime, out var end))
+            {
+                return Json(new { success = false, message = "Please enter valid start and end times." });
+            }
+
+            if (start >= end)
+            {
+                return Json(new { success = false, message = "End time must be after start time." });
+            }
+
+            if (string.IsNullOrWhiteSpace(workDays) || !WorkDaysPattern.IsMatch(workDays))
+            {
+                return Json(new { success = false, message = "Select at least one working day." });
+            }
+
+            var doctor = await LoadDoctorAsync(resolvedId);
             if (doctor == null)
             {
                 return Json(new { success = false, message = "Doctor not found." });
             }
 
-            doctor.WorkStartTime = TimeSpan.Parse(startTime);
-            doctor.WorkEndTime = TimeSpan.Parse(endTime);
-            doctor.WorkDays = string.IsNullOrWhiteSpace(workDays) ? "" : workDays;
+            doctor.WorkStartTime = start;
+            doctor.WorkEndTime = end;
+            doctor.WorkDays = workDays;
 
-            var response = await _httpClient.PutAsJsonAsync($"api/doctors/{doctorId}", doctor);
-            return Json(new { success = response.IsSuccessStatusCode });
+            var response = await _httpClient.PutAsJsonAsync($"api/doctors/{resolvedId}", doctor);
+            return Json(new { success = response.IsSuccessStatusCode, message = response.IsSuccessStatusCode ? "Saved." : "The schedule could not be saved." });
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> AddException(int doctorId, DateTime workDate, bool isDayOff, string? startTime, string? endTime)
         {
+            int resolvedId = await ResolveDoctorIdAsync(doctorId);
+            if (resolvedId <= 0)
+            {
+                return Json(new { success = false, message = "Doctor not found." });
+            }
+
+            if (workDate.Date < DateTime.Today)
+            {
+                return Json(new { success = false, message = "The date cannot be in the past." });
+            }
+
+            TimeSpan? start = null;
+            TimeSpan? end = null;
+
+            if (!isDayOff)
+            {
+                if (!TimeSpan.TryParse(startTime, out var parsedStart) || !TimeSpan.TryParse(endTime, out var parsedEnd))
+                {
+                    return Json(new { success = false, message = "Please enter valid start and end times." });
+                }
+
+                if (parsedStart >= parsedEnd)
+                {
+                    return Json(new { success = false, message = "End time must be after start time." });
+                }
+
+                start = parsedStart;
+                end = parsedEnd;
+            }
+
             var entry = new DoctorWorkingHours
             {
-                DoctorId = doctorId,
+                DoctorId = resolvedId,
                 WorkDate = workDate.Date,
                 IsDayOff = isDayOff,
-                StartTime = isDayOff || string.IsNullOrEmpty(startTime) ? null : TimeSpan.Parse(startTime),
-                EndTime = isDayOff || string.IsNullOrEmpty(endTime) ? null : TimeSpan.Parse(endTime)
+                StartTime = start,
+                EndTime = end
             };
 
             bool success = await _workingHoursRepository.UpsertAsync(entry);
-            return Json(new { success });
+            return Json(new { success, message = success ? "Schedule entry saved." : "The entry could not be saved." });
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> RemoveException(int doctorId, DateTime workDate)
         {
-            bool success = await _workingHoursRepository.DeleteAsync(doctorId, workDate);
-            return Json(new { success });
+            int resolvedId = await ResolveDoctorIdAsync(doctorId);
+            if (resolvedId <= 0)
+            {
+                return Json(new { success = false, message = "Doctor not found." });
+            }
+
+            bool success = await _workingHoursRepository.DeleteAsync(resolvedId, workDate);
+            return Json(new { success, message = success ? "Entry removed." : "The entry could not be removed." });
         }
 
         [HttpGet]
@@ -135,9 +213,9 @@ namespace OrdinacijaWEB.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            var doctor = await _httpClient.GetFromJsonAsync<Doctor>($"api/doctors/{doctorId}");
+            var doctor = await LoadDoctorAsync(doctorId);
             ViewBag.DoctorId = doctorId;
-            ViewBag.DoctorName = doctor != null ? $"{doctor.FirstName} {doctor.LastName}".Trim() : $"Doctor #{doctorId}";
+            ViewBag.DoctorName = doctor != null ? $"Dr. {doctor.FullName}" : $"Doctor #{doctorId}";
 
             var items = await _workingHoursRepository.GetDeletedAsync(doctorId);
             return View(items);
@@ -151,9 +229,9 @@ namespace OrdinacijaWEB.Controllers
             bool success = await _workingHoursRepository.RestoreAsync(id);
 
             if (success)
-                TempData["Success"] = "Working hours exception restored.";
+                TempData["Success"] = "Schedule entry restored.";
             else
-                TempData["Error"] = "Error restoring working hours exception.";
+                TempData["Error"] = "The schedule entry could not be restored.";
 
             return RedirectToAction(nameof(Deleted), new { doctorId });
         }
@@ -166,9 +244,9 @@ namespace OrdinacijaWEB.Controllers
             bool success = await _workingHoursRepository.PermanentDeleteAsync(id);
 
             if (success)
-                TempData["Success"] = "Working hours exception permanently deleted.";
+                TempData["Success"] = "Schedule entry permanently deleted.";
             else
-                TempData["Error"] = "Error permanently deleting working hours exception.";
+                TempData["Error"] = "The schedule entry could not be permanently deleted.";
 
             return RedirectToAction(nameof(Deleted), new { doctorId });
         }

@@ -1,62 +1,111 @@
 ﻿@model OrdinacijaWEB.Models.WorkingHoursPageViewModel
 
 @{
-    ViewData["Title"] = "Working Hours Schedule";
+    bool isAdmin = User.IsInRole("Administrator");
+    int selectedId = (int)ViewBag.SelectedDoctorId;
+    var doctorList = ViewBag.DoctorList as List<Doctor> ?? new List<Doctor>();
+    bool loadError = ViewBag.LoadError == true;
+    ViewData["Title"] = "Doctor Schedules";
+
+    string Initials(Doctor d) => string.Concat(
+        new[] { d.FirstName, d.LastName }.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => char.ToUpperInvariant(x[0])));
 }
+
 @Html.AntiForgeryToken()
 
-<div class="container-fluid py-3">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2 class="h3 fw-bold text-primary mb-0">
-            <i class="bi bi-calendar-week me-2"></i>Working Hours Schedule
-        </h2>
-        @if (User.IsInRole("Administrator") && ViewBag.SelectedDoctorId > 0)
+@if (selectedId <= 0)
+{
+    <div class="page-head">
+        <div>
+            <h1>Doctor schedules</h1>
+            <p>@(isAdmin ? "Select a doctor to manage their schedule." : "Your schedule could not be opened.")</p>
+        </div>
+    </div>
+
+    @if (loadError)
+    {
+        <div class="alert alert-warning"><i class="bi bi-cloud-slash me-2"></i>The doctor could not be loaded. Please try again.</div>
+    }
+
+    @if (isAdmin)
+    {
+        <div class="panel">
+            <div class="input-group mb-3">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input type="search" id="doctorFilter" class="form-control" placeholder="Search doctors by name or specialty" autocomplete="off" />
+            </div>
+
+            @if (doctorList.Any())
+            {
+                <div class="d-grid gap-2" id="doctorList">
+                    @foreach (var d in doctorList)
+                    {
+                        <a asp-action="Index" asp-route-doctorId="@d.Id" class="picker-item" data-search="@((d.FullName + " " + d.Specialty).ToLowerInvariant())">
+                            <div class="avatar">@Initials(d)</div>
+                            <div>
+                                <strong>Dr. @d.FullName</strong>
+                                <small>@d.Specialty</small>
+                            </div>
+                            <i class="bi bi-chevron-right"></i>
+                        </a>
+                    }
+                </div>
+                <div id="noDoctorMatch" class="empty-state d-none"><i class="bi bi-search"></i>No doctors match your search.</div>
+            }
+            else
+            {
+                <div class="empty-state"><i class="bi bi-person-badge"></i>No doctors available.</div>
+            }
+        </div>
+    }
+    else if (!loadError)
+    {
+        <div class="alert alert-info">Your account is not linked to a doctor profile. Please contact an administrator.</div>
+    }
+}
+else
+{
+    <div class="page-head">
+        <div>
+            <h1>@ViewBag.DoctorName</h1>
+            <p>@ViewBag.DoctorSpecialty &middot; schedule and working hours</p>
+        </div>
+        @if (isAdmin)
         {
-            <a asp-action="Deleted" asp-route-doctorId="@((int)ViewBag.SelectedDoctorId)" class="btn btn-outline-secondary shadow-sm fw-semibold">
-                <i class="bi bi-trash3 me-1"></i> Deleted Exceptions
-            </a>
+            <div class="d-flex flex-wrap gap-2">
+                <a asp-action="Index" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>All doctors</a>
+                <a asp-action="Deleted" asp-route-doctorId="@selectedId" class="btn btn-outline-secondary"><i class="bi bi-trash3 me-1"></i>Deleted Schedules</a>
+            </div>
         }
     </div>
 
-    @if (User.IsInRole("Administrator"))
-    {
-        <div class="card border-0 shadow-sm rounded-3 mb-4">
-            <div class="card-body p-4">
-                <label class="form-label fw-bold small text-secondary">Select Doctor</label>
-                <select id="doctorSelect" class="form-select" asp-items="ViewBag.Doctors" onchange="window.location.href='@Url.Action("Index")?doctorId=' + this.value">
-                    <option value="">Select a doctor</option>
-                </select>
-            </div>
-        </div>
-    }
+    <div id="pageAlert"></div>
 
-    @if (ViewBag.SelectedDoctorId > 0)
-    {
-        <div class="card border-0 shadow-sm rounded-3 mb-4">
-            <div class="card-body p-4">
-                <h5 class="fw-bold mb-3">Default Working Hours</h5>
-                <p class="text-muted small">This applies to every day unless overridden below.</p>
-                <div class="row g-3 align-items-end">
-                    <div class="col-md-3">
-                        <label class="form-label fw-bold small text-secondary">Start Time</label>
+    <div class="row g-3 mb-3">
+        <div class="col-lg-6">
+            <div class="panel">
+                <div class="panel-head"><h2>Default working hours</h2></div>
+                <p class="text-muted small">Applies to every day unless overridden by a schedule entry.</p>
+                <div class="row g-3">
+                    <div class="col-6">
+                        <label class="form-label" for="defaultStartTime">Start time</label>
                         <input type="time" id="defaultStartTime" class="form-control" value="@Model.DefaultStartTime.ToString(@"hh\:mm")" />
                     </div>
-                    <div class="col-md-3">
-                        <label class="form-label fw-bold small text-secondary">End Time</label>
+                    <div class="col-6">
+                        <label class="form-label" for="defaultEndTime">End time</label>
                         <input type="time" id="defaultEndTime" class="form-control" value="@Model.DefaultEndTime.ToString(@"hh\:mm")" />
                     </div>
                 </div>
 
+                @{
+                    var selectedDays = (Model.DefaultWorkDays ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet();
+                    var dayNames = new (string Value, string Label)[]
+                    {
+                        ("1", "Mon"), ("2", "Tue"), ("3", "Wed"), ("4", "Thu"), ("5", "Fri"), ("6", "Sat"), ("7", "Sun")
+                    };
+                }
                 <div class="mt-3">
-                    <label class="form-label fw-bold small text-secondary d-block">Working Days</label>
-                    @{
-                        var selectedDays = (Model.DefaultWorkDays ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet();
-                        var dayNames = new (string Value, string Label)[]
-                        {
-                            ("1", "Mon"), ("2", "Tue"), ("3", "Wed"), ("4", "Thu"),
-                            ("5", "Fri"), ("6", "Sat"), ("7", "Sun")
-                        };
-                    }
+                    <label class="form-label d-block">Working days</label>
                     @foreach (var day in dayNames)
                     {
                         <div class="form-check form-check-inline">
@@ -66,190 +115,199 @@
                     }
                 </div>
 
-                <div class="row g-3 align-items-end mt-1">
-                    <div class="col-md-3">
-                        <button type="button" id="saveDefaultBtn" class="btn btn-primary fw-semibold">
-                            <i class="bi bi-check-lg me-1"></i> Save Default Hours
-                        </button>
-                    </div>
-                    <div class="col-md-3">
-                        <span id="defaultSavedIndicator" class="text-success small" style="display:none;">
-                            <i class="bi bi-check-circle-fill"></i> Saved
-                        </span>
-                    </div>
-                </div>
+                <button type="button" id="saveDefaultBtn" class="btn btn-primary mt-3"><i class="bi bi-check-lg me-1"></i>Save default hours</button>
             </div>
         </div>
 
-        <div class="card border-0 shadow-sm rounded-3 mb-4">
-            <div class="card-body p-4">
-                <h5 class="fw-bold mb-3">Add Exception (day off or custom hours for a specific date)</h5>
-                <div class="row g-3 align-items-end">
-                    <div class="col-md-3">
-                        <label class="form-label fw-bold small text-secondary">Date</label>
+        <div class="col-lg-6">
+            <div class="panel">
+                <div class="panel-head"><h2>New schedule entry</h2></div>
+                <p class="text-muted small">A day off or custom hours for a specific date for @ViewBag.DoctorName.</p>
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label class="form-label" for="exceptionDate">Date</label>
                         <input type="date" id="exceptionDate" class="form-control" min="@DateTime.Today.ToString("yyyy-MM-dd")" />
                     </div>
-                    <div class="col-md-2">
-                        <label class="form-label fw-bold small text-secondary">Day off</label>
-                        <div class="form-check mt-2">
+                    <div class="col-12">
+                        <div class="form-check">
                             <input type="checkbox" class="form-check-input" id="exceptionDayOff" />
-                            <label class="form-check-label" for="exceptionDayOff">Yes</label>
+                            <label class="form-check-label" for="exceptionDayOff">Day off</label>
                         </div>
                     </div>
-                    <div class="col-md-2">
-                        <label class="form-label fw-bold small text-secondary">Start Time</label>
+                    <div class="col-6">
+                        <label class="form-label" for="exceptionStartTime">Start time</label>
                         <input type="time" id="exceptionStartTime" class="form-control" value="08:00" />
                     </div>
-                    <div class="col-md-2">
-                        <label class="form-label fw-bold small text-secondary">End Time</label>
+                    <div class="col-6">
+                        <label class="form-label" for="exceptionEndTime">End time</label>
                         <input type="time" id="exceptionEndTime" class="form-control" value="16:00" />
                     </div>
-                    <div class="col-md-3">
-                        <button type="button" id="addExceptionBtn" class="btn btn-success fw-semibold">
-                            <i class="bi bi-plus-circle me-1"></i> Add Exception
-                        </button>
-                    </div>
                 </div>
+                <button type="button" id="addExceptionBtn" class="btn btn-primary mt-3"><i class="bi bi-plus-circle me-1"></i>Add entry</button>
             </div>
         </div>
+    </div>
 
-        <div class="card border-0 shadow-sm rounded-3">
-            <div class="card-body p-0">
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0" id="exceptionsTable">
-                        <thead class="bg-light border-bottom">
-                            <tr>
-                                <th class="ps-4 py-3">Date</th>
-                                <th class="py-3">Type</th>
-                                <th class="py-3">Hours</th>
-                                <th class="py-3 pe-4 text-end">Actions</th>
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="exceptionsTable">
+                <thead>
+                    <tr>
+                        <th class="ps-4">Date</th>
+                        <th>Type</th>
+                        <th>Hours</th>
+                        <th class="pe-4 text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Exceptions.Any())
+                    {
+                        @foreach (var item in Model.Exceptions)
+                        {
+                            <tr data-date="@item.WorkDate.ToString("yyyy-MM-dd")">
+                                <td class="ps-4 fw-semibold">@item.WorkDate.ToString("ddd, dd MMM yyyy")</td>
+                                <td>
+                                    @if (item.IsDayOff)
+                                    {
+                                        <span class="badge bg-danger">Day off</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-info text-dark">Custom hours</span>
+                                    }
+                                </td>
+                                <td>@(item.IsDayOff ? "-" : $"{item.StartTime?.ToString(@"hh\:mm")} - {item.EndTime?.ToString(@"hh\:mm")}")</td>
+                                <td class="pe-4 text-end">
+                                    <button type="button" class="btn btn-sm btn-outline-danger remove-exception-btn"><i class="bi bi-trash me-1"></i>Remove</button>
+                                </td>
                             </tr>
-                        </thead>
-                        <tbody>
-                            @if (Model.Exceptions.Any())
-                            {
-                                @foreach (var ex in Model.Exceptions)
-                                {
-                                    <tr data-date="@ex.WorkDate.ToString("yyyy-MM-dd")">
-                                        <td class="ps-4 fw-semibold">@ex.WorkDate.ToString("ddd, dd MMM yyyy")</td>
-                                        <td>
-                                            @if (ex.IsDayOff)
-                                            {
-                                                <span class="badge bg-danger">Day off</span>
-                                            }
-                                            else
-                                            {
-                                                <span class="badge bg-info text-dark">Custom hours</span>
-                                            }
-                                        </td>
-                                        <td>
-                                            @(ex.IsDayOff ? "-" : $"{ex.StartTime?.ToString(@"hh\:mm")} - {ex.EndTime?.ToString(@"hh\:mm")}")
-                                        </td>
-                                        <td class="pe-4 text-end">
-                                            <button type="button" class="btn btn-sm btn-outline-danger remove-exception-btn">
-                                                <i class="bi bi-trash"></i> Remove
-                                            </button>
-                                        </td>
-                                    </tr>
-                                }
-                            }
-                            else
-                            {
-                                <tr>
-                                    <td colspan="4" class="text-center py-4 text-muted">No exceptions added.</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
+                        }
+                    }
+                    else
+                    {
+                        <tr id="emptyRow"><td colspan="4" class="text-center py-4 text-muted">No schedule entries added.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="modal fade" id="confirmRemoveModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-body p-4">
+                    <h2 class="h5 fw-bold">Remove schedule entry?</h2>
+                    <p class="text-muted mb-0">The entry can be restored later from Deleted Schedules.</p>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-danger" id="confirmRemoveBtn">Remove</button>
                 </div>
             </div>
         </div>
-    }
-    else
-    {
-        <div class="alert alert-info">No doctor selected.</div>
-    }
-</div>
+    </div>
+}
 
 @section Scripts {
     <script>
-        var doctorId = @Model.DoctorId;
+        $(function () {
+            var doctorId = @Model.DoctorId;
+            var pendingRow = null;
+            var removeModalEl = document.getElementById('confirmRemoveModal');
+            var removeModal = removeModalEl ? new bootstrap.Modal(removeModalEl) : null;
 
-        function getAntiForgeryToken() {
-            return $('input[name="__RequestVerificationToken"]').val();
-        }
-
-        $('#exceptionDayOff').on('change', function () {
-            var isChecked = $(this).is(':checked');
-            $('#exceptionStartTime, #exceptionEndTime').prop('disabled', isChecked);
-        });
-
-        $('#saveDefaultBtn').on('click', function () {
-            var selectedDays = $('.workday-checkbox:checked').map(function () {
-                return $(this).val();
-            }).get().join(',');
-
-            $.post('@Url.Action("SaveDefaultHours", "WorkingHours")', {
-                __RequestVerificationToken: getAntiForgeryToken(),
-                doctorId: doctorId,
-                startTime: $('#defaultStartTime').val(),
-                endTime: $('#defaultEndTime').val(),
-                workDays: selectedDays
-            }, function (response) {
-                if (response.success) {
-                    $('#defaultSavedIndicator').show().delay(2000).fadeOut();
-                } else {
-                    alert('Error saving default hours.');
-                }
-            }).fail(function () {
-                alert('Error saving default hours.');
+            $('#doctorFilter').on('input', function () {
+                var term = $.trim($(this).val()).toLowerCase();
+                var visible = 0;
+                $('#doctorList .picker-item').each(function () {
+                    var match = $(this).attr('data-search').indexOf(term) !== -1;
+                    $(this).toggleClass('d-none', !match);
+                    if (match) { visible++; }
+                });
+                $('#noDoctorMatch').toggleClass('d-none', visible !== 0);
             });
-        });
 
-        $('#addExceptionBtn').on('click', function () {
-            var workDate = $('#exceptionDate').val();
-            if (!workDate) {
-                alert('Please select a date.');
-                return;
+            function token() {
+                return $('input[name="__RequestVerificationToken"]').first().val();
             }
 
-            $.post('@Url.Action("AddException", "WorkingHours")', {
-                __RequestVerificationToken: getAntiForgeryToken(),
-                doctorId: doctorId,
-                workDate: workDate,
-                isDayOff: $('#exceptionDayOff').is(':checked'),
-                startTime: $('#exceptionStartTime').val(),
-                endTime: $('#exceptionEndTime').val()
-            }, function (response) {
-                if (response.success) {
-                    location.reload();
-                } else {
-                    alert('Error adding exception.');
-                }
-            }).fail(function () {
-                alert('Error adding exception.');
-            });
-        });
+            function showAlert(type, message) {
+                var $alert = $('<div class="alert alert-dismissible fade show" role="alert"></div>').addClass('alert-' + type);
+                $alert.append(document.createTextNode(message));
+                $alert.append('<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>');
+                $('#pageAlert').empty().append($alert);
+            }
 
-        $('.remove-exception-btn').on('click', function () {
-            var row = $(this).closest('tr');
-            var workDate = row.data('date');
-
-            if (confirm('Remove this exception?')) {
-                $.post('@Url.Action("RemoveException", "WorkingHours")', {
-                    __RequestVerificationToken: getAntiForgeryToken(),
-                    doctorId: doctorId,
-                    workDate: workDate
-                }, function (response) {
+            function post(url, data, $btn, onSuccess) {
+                $btn.prop('disabled', true);
+                data.__RequestVerificationToken = token();
+                $.post(url, data, function (response) {
                     if (response.success) {
-                        row.remove();
+                        onSuccess(response);
                     } else {
-                        alert('Error removing exception.');
+                        showAlert('danger', response.message || 'The request could not be completed.');
                     }
                 }).fail(function () {
-                    alert('Error removing exception.');
+                    showAlert('danger', 'The server could not be reached. Please try again.');
+                }).always(function () {
+                    $btn.prop('disabled', false);
                 });
             }
+
+            $('#exceptionDayOff').on('change', function () {
+                $('#exceptionStartTime, #exceptionEndTime').prop('disabled', $(this).is(':checked'));
+            });
+
+            $('#saveDefaultBtn').on('click', function () {
+                var days = $('.workday-checkbox:checked').map(function () { return $(this).val(); }).get().join(',');
+                post('@Url.Action("SaveDefaultHours", "WorkingHours")', {
+                    doctorId: doctorId,
+                    startTime: $('#defaultStartTime').val(),
+                    endTime: $('#defaultEndTime').val(),
+                    workDays: days
+                }, $(this), function () {
+                    showAlert('success', 'Default working hours saved.');
+                });
+            });
+
+            $('#addExceptionBtn').on('click', function () {
+                var workDate = $('#exceptionDate').val();
+                if (!workDate) {
+                    showAlert('warning', 'Please select a date.');
+                    return;
+                }
+                post('@Url.Action("AddException", "WorkingHours")', {
+                    doctorId: doctorId,
+                    workDate: workDate,
+                    isDayOff: $('#exceptionDayOff').is(':checked'),
+                    startTime: $('#exceptionStartTime').val(),
+                    endTime: $('#exceptionEndTime').val()
+                }, $(this), function () {
+                    location.reload();
+                });
+            });
+
+            $('#exceptionsTable').on('click', '.remove-exception-btn', function () {
+                pendingRow = $(this).closest('tr');
+                if (removeModal) { removeModal.show(); }
+            });
+
+            $('#confirmRemoveBtn').on('click', function () {
+                if (!pendingRow) { return; }
+                var row = pendingRow;
+                post('@Url.Action("RemoveException", "WorkingHours")', {
+                    doctorId: doctorId,
+                    workDate: row.data('date')
+                }, $(this), function () {
+                    row.remove();
+                    pendingRow = null;
+                    removeModal.hide();
+                    if ($('#exceptionsTable tbody tr').length === 0) {
+                        $('#exceptionsTable tbody').append('<tr><td colspan="4" class="text-center py-4 text-muted">No schedule entries added.</td></tr>');
+                    }
+                    showAlert('success', 'Schedule entry removed.');
+                });
+            });
         });
     </script>
 }
