@@ -1,12 +1,15 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using OrdinacijaWEB.Handlers;
 using OrdinacijaWEB.Repositories;
+using OrdinacijaWEB.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
 
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ILocalizer, Localizer>();
 builder.Services.AddTransient<UserContextHandler>();
 
 builder.Services.AddHttpClient("OrdinacijaAPI", client =>
@@ -34,7 +37,6 @@ builder.Services.AddHttpClient<IReviewRepository, ReviewRepository>().AddHttpMes
 
 var app = builder.Build();
 
-
 app.UseExceptionHandler("/Home/Error");
 if (!app.Environment.IsDevelopment())
 {
@@ -45,6 +47,13 @@ app.UseStatusCodePagesWithReExecute("/Home/Error", "?statusCode={0}");
 
 app.UseHttpsRedirection();
 app.UseStaticFiles();
+
+app.Use(async (context, next) =>
+{
+    var lang = context.Request.Cookies["lang"] == "en" ? "en-US" : "mk-MK";
+    CultureInfo.CurrentUICulture = new CultureInfo(lang);
+    await next();
+});
 
 app.UseRouting();
 

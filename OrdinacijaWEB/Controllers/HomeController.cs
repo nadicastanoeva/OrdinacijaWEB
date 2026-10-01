@@ -51,6 +51,19 @@ namespace OrdinacijaWEB.Controllers
 
         public async Task<IActionResult> Index()
         {
+            if (User.Identity?.IsAuthenticated == true)
+            {
+                if (User.IsInRole("Administrator"))
+                {
+                    return RedirectToAction("AdminDashboard");
+                }
+
+                if (User.IsInRole("Doctor"))
+                {
+                    return RedirectToAction("DoctorDashboard");
+                }
+            }
+
             var model = new HomeViewModel();
 
             if (User.Identity?.IsAuthenticated != true)

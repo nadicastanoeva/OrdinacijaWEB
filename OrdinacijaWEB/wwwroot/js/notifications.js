@@ -29,7 +29,7 @@
             if (!res.ok) return;
             list.innerHTML = await res.text();
         } catch {
-            list.innerHTML = '<div class="text-center text-danger py-3 small">Грешка при вчитување</div>';
+            list.innerHTML = '<div class="text-center text-danger py-3 small">' + document.body.dataset.loadError + '</div>';
         }
     }
 

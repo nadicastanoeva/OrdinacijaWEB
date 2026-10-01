@@ -2,7 +2,7 @@
     <a class="nav-link" href="#" id="notificationsBellToggle" role="button"
        data-bs-toggle="dropdown" aria-expanded="false">
         <span class="position-relative d-inline-block">
-            <span>Notifications</span>
+            <i class="bi bi-bell me-1"></i><span>@L["Nav.Notifications"]</span>
             <span id="notifBadge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none"
                   style="font-size: 0.6rem; padding: 0.3em 0.5em;">
                 0
@@ -10,12 +10,12 @@
         </span>
     </a>
     <div class="dropdown-menu dropdown-menu-end shadow p-0" style="width: 340px;" aria-labelledby="notificationsBellToggle">
-        <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom bg-light">
-            <span class="fw-semibold">Notifications</span>
-            <a href="/Notifications" class="small text-decoration-none">View All</a>
+        <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom bg-body-tertiary">
+            <span class="fw-semibold"><i class="bi bi-bell me-1"></i>@L["Nav.Notifications"]</span>
+            <a href="/Notifications" class="small text-decoration-none">@L["Nav.ViewAll"]</a>
         </div>
         <div id="notifDropdownList" style="max-height: 360px; overflow-y: auto;">
-            <div class="text-center text-muted py-4 small">Loading...</div>
+            <div class="text-center text-muted py-4 small">@L["Common.Loading"]</div>
         </div>
     </div>
 </li>
