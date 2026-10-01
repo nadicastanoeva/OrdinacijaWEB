@@ -1,6 +1,32 @@
 ﻿<div id="google_translate_element" class="d-none"></div>
 
 <script>
+    (function () {
+        var selector = '[class*="avatar"], [id*="Avatar"], .kpi-value, code, .no-translate';
+
+        function mark(root) {
+            if (!root.querySelectorAll) { return; }
+            if (root.matches && root.matches(selector)) {
+                root.setAttribute('translate', 'no');
+                root.classList.add('notranslate');
+            }
+            root.querySelectorAll(selector).forEach(function (el) {
+                el.setAttribute('translate', 'no');
+                el.classList.add('notranslate');
+            });
+        }
+
+        mark(document.body);
+
+        new MutationObserver(function (mutations) {
+            mutations.forEach(function (m) {
+                m.addedNodes.forEach(function (n) {
+                    if (n.nodeType === 1) { mark(n); }
+                });
+            });
+        }).observe(document.body, { childList: true, subtree: true });
+    })();
+
     function googleTranslateElementInit() {
         new google.translate.TranslateElement({
             pageLanguage: 'en',

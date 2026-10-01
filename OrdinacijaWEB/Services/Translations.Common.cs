@@ -43,6 +43,7 @@ public static partial class Translations
         T("Common.Loading", "Се вчитува...", "Loading...");
         T("Common.LoadError", "Грешка при вчитување", "Failed to load");
         T("Common.Valid", "Во ред", "Valid");
+        T("Common.Back", "Назад", "Back");
 
         T("Login.Title", "Најава", "Login");
         T("Login.Heading", "Најава", "Sign in");

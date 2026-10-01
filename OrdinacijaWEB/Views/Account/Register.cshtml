@@ -1,140 +1,128 @@
 ﻿@model OrdinacijaWEB.Models.PatientRegisterViewModel
 
 @{
-    ViewData["Title"] = "Register";
-    Layout = null;
+    ViewData["Title"] = L["Register.Title"];
+    ViewData["FullWidth"] = true;
 }
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Register - OrdinacijaWEB</title>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" />
-    <style>
-        html, body {
-            height: 100%;
-            margin: 0;
-            font-family: 'Segoe UI', system-ui, sans-serif;
-            background: linear-gradient(135deg, #0d6efd 0%, #0a58ca 45%, #073a8a 100%);
-        }
-
-        .register-wrapper {
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 2rem 1rem;
-        }
-
-        .register-card {
-            background: #fff;
-            width: 100%;
-            max-width: 620px;
-            border-radius: 20px;
-            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
-            padding: 2.5rem;
-        }
-
-        .register-card h3 {
-            font-weight: 700;
-        }
-
-        .register-card .form-control {
-            padding: 0.65rem 1rem;
-            border-radius: 10px;
-            border: 1px solid #dee2e6;
-        }
-
-        .register-card .form-control:focus {
-            border-color: #0d6efd;
-            box-shadow: 0 0 0 0.2rem rgba(13,110,253,0.15);
-        }
-
-        .btn-register {
-            border-radius: 10px;
-            padding: 0.75rem;
-            font-weight: 600;
-        }
-
-        .brand-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.5rem;
-            color: #0d6efd;
-            font-weight: 700;
-            font-size: 1.1rem;
-        }
-    </style>
-</head>
-<body>
-    <div class="register-wrapper">
-        <div class="register-card">
-            <div class="brand-badge mb-3">
-                <i class="bi bi-hospital fs-4"></i> OrdinacijaWEB
+<div class="auth">
+    <div class="auth-form-side">
+        <div class="auth-card auth-card-wide">
+            <div translate="no">
+                <a asp-controller="Home" asp-action="Index" class="auth-brand"><i class="bi bi-heart-pulse"></i> @L["Brand"]</a>
+                <h1 class="h3 fw-bold mb-1 mt-3">@L["Register.Heading"]</h1>
+                <p class="text-muted mb-4">@L["Register.Sub"]</p>
             </div>
-            <h3 class="mb-1">Create your patient account</h3>
-            <p class="text-muted mb-4">Your username will be generated automatically after registration.</p>
 
-            <form asp-action="Register" method="post">
+            <form asp-action="Register" method="post" novalidate>
                 @Html.AntiForgeryToken()
-                <div asp-validation-summary="ModelOnly" class="text-danger mb-3 small"></div>
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger small py-2"></div>
 
                 <div class="row g-3">
                     <div class="col-md-6">
-                        <label asp-for="FirstName" class="form-label fw-semibold small text-secondary"></label>
-                        <input asp-for="FirstName" class="form-control" />
+                        <label asp-for="FirstName" class="form-label" translate="no">@L["Register.FirstName"]</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-person"></i></span>
+                            <input asp-for="FirstName" class="form-control" />
+                        </div>
                         <span asp-validation-for="FirstName" class="text-danger small"></span>
                     </div>
                     <div class="col-md-6">
-                        <label asp-for="LastName" class="form-label fw-semibold small text-secondary"></label>
-                        <input asp-for="LastName" class="form-control" />
+                        <label asp-for="LastName" class="form-label" translate="no">@L["Register.LastName"]</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-person"></i></span>
+                            <input asp-for="LastName" class="form-control" />
+                        </div>
                         <span asp-validation-for="LastName" class="text-danger small"></span>
                     </div>
                     <div class="col-md-6">
-                        <label asp-for="Embg" class="form-label fw-semibold small text-secondary"></label>
-                        <input asp-for="Embg" class="form-control" maxlength="13" />
+                        <label asp-for="Embg" class="form-label" translate="no">@L["Register.Embg"]</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-card-text"></i></span>
+                            <input asp-for="Embg" class="form-control" maxlength="13" inputmode="numeric" />
+                        </div>
                         <span asp-validation-for="Embg" class="text-danger small"></span>
                     </div>
                     <div class="col-md-6">
-                        <label asp-for="Phone" class="form-label fw-semibold small text-secondary"></label>
-                        <input asp-for="Phone" class="form-control" />
+                        <label asp-for="Phone" class="form-label" translate="no">@L["Register.Phone"]</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-telephone"></i></span>
+                            <input asp-for="Phone" class="form-control" />
+                        </div>
                         <span asp-validation-for="Phone" class="text-danger small"></span>
                     </div>
-                    <div class="col-md-12">
-                        <label asp-for="Email" class="form-label fw-semibold small text-secondary"></label>
-                        <input asp-for="Email" class="form-control" />
+                    <div class="col-12">
+                        <label asp-for="Email" class="form-label" translate="no">@L["Register.Email"]</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                            <input asp-for="Email" class="form-control" />
+                        </div>
                         <span asp-validation-for="Email" class="text-danger small"></span>
                     </div>
                     <div class="col-md-6">
-                        <label asp-for="Password" class="form-label fw-semibold small text-secondary"></label>
-                        <input asp-for="Password" type="password" class="form-control" />
+                        <label asp-for="Password" class="form-label" translate="no">@L["Register.Password"]</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                            <input asp-for="Password" type="password" class="form-control" />
+                            <button class="btn btn-outline-secondary toggle-pass" type="button" tabindex="-1"><i class="bi bi-eye"></i></button>
+                        </div>
                         <span asp-validation-for="Password" class="text-danger small"></span>
                     </div>
                     <div class="col-md-6">
-                        <label asp-for="ConfirmPassword" class="form-label fw-semibold small text-secondary"></label>
-                        <input asp-for="ConfirmPassword" type="password" class="form-control" />
+                        <label asp-for="ConfirmPassword" class="form-label" translate="no">@L["Register.Confirm"]</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-shield-lock"></i></span>
+                            <input asp-for="ConfirmPassword" type="password" class="form-control" />
+                            <button class="btn btn-outline-secondary toggle-pass" type="button" tabindex="-1"><i class="bi bi-eye"></i></button>
+                        </div>
                         <span asp-validation-for="ConfirmPassword" class="text-danger small"></span>
                     </div>
                 </div>
 
-                <button type="submit" class="btn btn-primary btn-register w-100 text-white mt-4">
-                    <i class="bi bi-person-plus me-1"></i> Create Account
+                <button type="submit" class="btn btn-primary btn-lg w-100 mt-4" translate="no">
+                    <i class="bi bi-person-plus me-1"></i>@L["Register.Submit"]
                 </button>
             </form>
 
-            <p class="text-center text-muted small mt-4 mb-0">
-                Already have an account? <a asp-action="Login" class="fw-semibold text-decoration-none">Sign in</a>
+            <p class="text-center text-muted small mt-4 mb-0" translate="no">
+                @L["Register.HaveAccount"] <a asp-action="Login" class="fw-semibold text-decoration-none">@L["Register.SignIn"]</a>
             </p>
         </div>
     </div>
 
-    @section Scripts {
-        <script src="~/lib/jquery/dist/jquery.min.js"></script>
-        <script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
-        <script src="~/lib/jquery-validation-unobtrusive/jquery.validate.unobtrusive.min.js"></script>
-    }
-</body>
-</html>
+    <div class="auth-visual" translate="no">
+        <svg viewBox="0 0 800 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+            <defs>
+                <pattern id="crossesReg" width="72" height="72" patternUnits="userSpaceOnUse">
+                    <path d="M36 28v16M28 36h16" stroke="#ffffff" stroke-width="2" fill="none" opacity="0.08" />
+                </pattern>
+            </defs>
+            <rect width="800" height="800" fill="url(#crossesReg)" />
+            <polyline points="0,640 170,640 210,570 250,700 290,610 330,640 800,640" fill="none" stroke="#9ad3cf" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.35" />
+        </svg>
+        <div class="auth-visual-content">
+            <h2>@L["Register.VisualTitle"]</h2>
+            <p>@L["Register.VisualText"]</p>
+            <ul class="auth-points">
+                <li><i class="bi bi-calendar2-check"></i><span>@L["Register.Point1"]</span></li>
+                <li><i class="bi bi-clipboard2-pulse"></i><span>@L["Register.Point2"]</span></li>
+                <li><i class="bi bi-bell"></i><span>@L["Register.Point3"]</span></li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
+    <script src="~/lib/jquery-validation-unobtrusive/jquery.validate.unobtrusive.min.js"></script>
+    <script>
+        document.querySelectorAll('.toggle-pass').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var input = btn.parentElement.querySelector('input');
+                var show = input.type === 'password';
+                input.type = show ? 'text' : 'password';
+                btn.querySelector('i').className = show ? 'bi bi-eye-slash' : 'bi bi-eye';
+            });
+        });
+    </script>
+}

@@ -1,20 +1,16 @@
 ﻿<li class="nav-item dropdown">
-    <a class="nav-link" href="#" id="notificationsBellToggle" role="button"
-       data-bs-toggle="dropdown" aria-expanded="false">
-        <span class="position-relative d-inline-block">
-            <i class="bi bi-bell me-1"></i><span>@L["Nav.Notifications"]</span>
-            <span id="notifBadge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none"
-                  style="font-size: 0.6rem; padding: 0.3em 0.5em;">
-                0
-            </span>
-        </span>
+    <a class="bell-btn" href="#" id="notificationsBellToggle" role="button"
+       data-bs-toggle="dropdown" aria-expanded="false"
+       aria-label="@L["Nav.Notifications"]" title="@L["Nav.Notifications"]" translate="no">
+        <i class="bi bi-bell-fill"></i>
+        <span id="notifBadge" class="bell-badge d-none">0</span>
     </a>
-    <div class="dropdown-menu dropdown-menu-end shadow p-0" style="width: 340px;" aria-labelledby="notificationsBellToggle">
-        <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom bg-body-tertiary">
+    <div class="dropdown-menu dropdown-menu-end shadow p-0 bell-menu" aria-labelledby="notificationsBellToggle">
+        <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom bell-menu-head" translate="no">
             <span class="fw-semibold"><i class="bi bi-bell me-1"></i>@L["Nav.Notifications"]</span>
             <a href="/Notifications" class="small text-decoration-none">@L["Nav.ViewAll"]</a>
         </div>
-        <div id="notifDropdownList" style="max-height: 360px; overflow-y: auto;">
+        <div id="notifDropdownList" translate="yes" style="max-height: 360px; overflow-y: auto;">
             <div class="text-center text-muted py-4 small">@L["Common.Loading"]</div>
         </div>
     </div>

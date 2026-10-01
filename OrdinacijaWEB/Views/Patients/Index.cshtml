@@ -7,7 +7,7 @@
     bool isDesc = (bool)(ViewBag.Desc ?? false);
 
     string SortUrl(string column) => Url.Action("Index", new { search, sort = column, desc = sort == column && !isDesc, page = 1, pageSize = Model.PageSize })!;
-    string Mark(string column) => sort == column ? (isDesc ? " (desc)" : " (asc)") : string.Empty;
+    Microsoft.AspNetCore.Html.HtmlString Mark(string column) => new(sort == column ? (isDesc ? " <i class=\"bi bi-caret-down-fill small\"></i>" : " <i class=\"bi bi-caret-up-fill small\"></i>") : string.Empty);
 }
 
 <div class="container-fluid py-3">
@@ -48,11 +48,10 @@
             <table class="table table-hover align-middle mb-0">
                 <thead class="table-light">
                     <tr>
-                        <th><a href="@SortUrl("name")" class="text-decoration-none text-dark">Full Name@Mark("name")</a></th>
-                        <th><a href="@SortUrl("embg")" class="text-decoration-none text-dark">EMBG@Mark("embg")</a></th>
-                        <th><a href="@SortUrl("phone")" class="text-decoration-none text-dark">Phone@Mark("phone")</a></th>
-                        <th><a href="@SortUrl("email")" class="text-decoration-none text-dark">Email@Mark("email")</a></th>
-                        <th class="text-end">Actions</th>
+                        <th><a href="@SortUrl("name")" class="text-decoration-none text-dark">Full Name&nbsp;@Mark("name")</a></th>
+                        <th><a href="@SortUrl("embg")" class="text-decoration-none text-dark">EMBG&nbsp;@Mark("embg")</a></th>
+                        <th><a href="@SortUrl("phone")" class="text-decoration-none text-dark">Phone&nbsp;@Mark("phone")</a></th>
+                        <th><a href="@SortUrl("email")" class="text-decoration-none text-dark">Email&nbsp;@Mark("email")</a></th>
                     </tr>
                 </thead>
                 <tbody>

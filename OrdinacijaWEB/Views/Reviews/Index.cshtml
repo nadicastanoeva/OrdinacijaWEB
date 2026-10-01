@@ -2,50 +2,84 @@
 
 @{
     ViewData["Title"] = "Doctor Ratings";
+    var ordered = Model
+        .OrderByDescending(m => m.Summary.ReviewCount > 0)
+        .ThenByDescending(m => m.Summary.AverageRating)
+        .ThenByDescending(m => m.Summary.ReviewCount)
+        .ToList();
+    var rated = ordered.Where(m => m.Summary.ReviewCount > 0).ToList();
+    var best = rated.FirstOrDefault();
+    int totalReviews = rated.Sum(m => m.Summary.ReviewCount);
+    double overall = totalReviews > 0 ? rated.Sum(m => m.Summary.AverageRating * m.Summary.ReviewCount) / totalReviews : 0;
+
+    string Initials(string? name) =>
+        string.IsNullOrWhiteSpace(name)
+            ? "D"
+            : string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpper(w[0])));
 }
 
-<div class="container-fluid py-3">
-    <div class="mb-4">
-        <h2 class="h3 fw-bold text-primary mb-1"><i class="bi bi-star-fill me-2"></i>Doctor Ratings</h2>
-        <p class="text-muted small mb-0">What patients say about our doctors</p>
+<div class="rev-hero">
+    <div>
+        <h1><i class="bi bi-star-fill me-2"></i>Doctor Ratings</h1>
+        <p>What patients say about our doctors</p>
     </div>
+    <div class="rev-hero-stats">
+        <div class="rev-stat">
+            <div class="rev-stat-num">@overall.ToString("0.0")</div>
+            <partial name="_Stars" model="overall" />
+            <div class="rev-stat-label">Average rating</div>
+        </div>
+        <div class="rev-stat">
+            <div class="rev-stat-num">@totalReviews</div>
+            <div class="rev-stat-label">Reviews</div>
+        </div>
+        <div class="rev-stat">
+            <div class="rev-stat-num">@rated.Count</div>
+            <div class="rev-stat-label">Rated doctors</div>
+        </div>
+    </div>
+</div>
 
-    @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
-    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+@if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
 
-    <div class="row g-3">
-        @foreach (var item in Model)
-        {
-            <div class="col-md-6 col-xl-4">
-                <a asp-action="Doctor" asp-route-id="@item.Doctor.Id" class="text-decoration-none text-reset">
-                    <div class="card border-0 shadow-sm rounded-3 h-100">
-                        <div class="card-body p-4">
-                            <div class="d-flex align-items-center mb-3">
-                                <div class="bg-primary bg-opacity-10 text-primary fw-bold rounded-circle d-flex align-items-center justify-content-center me-3"
-                                     style="width:48px;height:48px;font-size:1.2rem;">
-                                    @(string.IsNullOrEmpty(item.Doctor.FullName) ? "D" : item.Doctor.FullName.Substring(0, 1))
-                                </div>
-                                <div>
-                                    <div class="fw-bold">Dr. @item.Doctor.FullName</div>
-                                    <span class="badge bg-info text-dark bg-opacity-10 border border-info">@item.Doctor.Specialty</span>
-                                </div>
-                            </div>
-                            @if (item.Summary.ReviewCount > 0)
-                            {
-                                <div class="d-flex align-items-center gap-2">
-                                    <span class="fs-4 fw-bold">@item.Summary.AverageRating.ToString("0.0")</span>
-                                    <partial name="_Stars" model="item.Summary.AverageRating" />
-                                    <span class="text-muted small">(@item.Summary.ReviewCount review@(item.Summary.ReviewCount == 1 ? "" : "s"))</span>
-                                </div>
-                            }
-                            else
-                            {
-                                <div class="text-muted small"><i class="bi bi-star me-1"></i>No reviews yet</div>
-                            }
+<div class="row g-4">
+    @foreach (var item in ordered)
+    {
+        bool hasReviews = item.Summary.ReviewCount > 0;
+        bool isBest = best != null && item.Doctor.Id == best.Doctor.Id;
+        string pct = Math.Round(item.Summary.AverageRating / 5 * 100).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        <div class="col-md-6 col-xl-4">
+            <a asp-action="Doctor" asp-route-id="@item.Doctor.Id" class="rev-card @(isBest ? "rev-best" : "")">
+                @if (isBest)
+                {
+                    <span class="rev-ribbon"><i class="bi bi-trophy-fill me-1"></i>Top rated</span>
+                }
+                <div class="rev-head">
+                    <div class="rev-avatar no-translate">@Initials(item.Doctor.FullName)</div>
+                    <div>
+                        <div class="rev-name">Dr. @item.Doctor.FullName</div>
+                        <span class="rev-spec">@item.Doctor.Specialty</span>
+                    </div>
+                </div>
+
+                @if (hasReviews)
+                {
+                    <div class="rev-score">
+                        <span class="rev-num">@item.Summary.AverageRating.ToString("0.0")</span>
+                        <div>
+                            <partial name="_Stars" model="item.Summary.AverageRating" />
+                            <div class="rev-count">@item.Summary.ReviewCount @(item.Summary.ReviewCount == 1 ? "review" : "reviews")</div>
                         </div>
                     </div>
-                </a>
-            </div>
-        }
-    </div>
+                    <div class="rev-bar"><span style="width:@(pct)%"></span></div>
+                }
+                else
+                {
+                    <div class="rev-empty"><i class="bi bi-star me-1"></i>No reviews yet</div>
+                }
+            </a>
+        </div>
+    }
 </div>

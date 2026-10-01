@@ -3,11 +3,11 @@
     int full = (int)Math.Floor(Model);
     bool half = Model - full >= 0.5;
 }
-<span class="text-warning" aria-label="@Model.ToString("0.0") out of 5">
+<span class="stars" role="img" aria-label="@Model.ToString("0.0") / 5" translate="no">
     @for (int i = 1; i <= 5; i++)
     {
         if (i <= full) { <i class="bi bi-star-fill"></i> }
         else if (i == full + 1 && half) { <i class="bi bi-star-half"></i> }
-        else { <i class="bi bi-star"></i> }
+        else { <i class="bi bi-star empty"></i> }
     }
 </span>

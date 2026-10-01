@@ -10,6 +10,8 @@
     string roleName = isAdmin ? L["Role.Administrator"] : isDoctor ? L["Role.Doctor"] : L["Role.Patient"];
     string returnUrl = Context.Request.Path.Value + Context.Request.QueryString.Value;
     bool inDeleted = action == "Deleted";
+    bool isHomePage = controller == "Home" && (action == "Index" || action.EndsWith("Dashboard"));
+    bool showBack = !isHomePage;
 
     string Active(string c, string a = "") =>
         string.Equals(controller, c, StringComparison.OrdinalIgnoreCase)
@@ -21,7 +23,6 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - @L["Brand"]</title>
-    <script src="~/js/theme.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
@@ -36,7 +37,7 @@
     @if (isAuth)
     {
         <div class="app-shell">
-            <aside class="app-sidebar offcanvas-lg offcanvas-start" tabindex="-1" id="appSidebar">
+            <aside class="app-sidebar offcanvas-lg offcanvas-start" tabindex="-1" id="appSidebar" translate="no">
                 <div class="offcanvas-header">
                     <button type="button" class="btn-close btn-close-white ms-auto" data-bs-dismiss="offcanvas" data-bs-target="#appSidebar" aria-label="@L["Nav.Toggle"]"></button>
                 </div>
@@ -97,21 +98,6 @@
                             </a>
                         }
                     </nav>
-
-                    <div class="sb-user">
-                        <div class="sb-user-info">
-                            <i class="bi bi-person-circle"></i>
-                            <div>
-                                <div class="sb-user-name">@User.Identity!.Name</div>
-                                <div class="sb-user-role">@roleName</div>
-                            </div>
-                        </div>
-                        <form asp-controller="Account" asp-action="Logout" method="post">
-                            <button type="submit" class="sb-logout" title="@L["Nav.Logout"]" aria-label="@L["Nav.Logout"]">
-                                <i class="bi bi-box-arrow-right"></i>
-                            </button>
-                        </form>
-                    </div>
                 </div>
             </aside>
 
@@ -120,17 +106,27 @@
                     <button type="button" class="nav-tool d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#appSidebar" aria-controls="appSidebar" aria-label="@L["Nav.Toggle"]">
                         <i class="bi bi-list"></i>
                     </button>
+                    @if (showBack)
+                    {
+                        <button type="button" class="btn btn-outline-primary btn-sm" id="backBtn" data-home="@Url.Action("Index", "Home")" translate="no">
+                            <i class="bi bi-arrow-left me-1"></i>@L["Common.Back"]
+                        </button>
+                    }
                     <div class="flex-grow-1"></div>
-                    <div class="lang-switch">
+                    <div class="lang-switch" translate="no">
                         <a class="@(L.Lang == "mk" ? "active" : "")" href="@Url.Action("Set", "Language", new { lang = "mk", returnUrl })">МК</a>
                         <a class="@(L.Lang == "en" ? "active" : "")" href="@Url.Action("Set", "Language", new { lang = "en", returnUrl })">EN</a>
                     </div>
-                    <button type="button" class="nav-tool" data-theme-toggle title="@L["Theme.Toggle"]" aria-label="@L["Theme.Toggle"]">
-                        <i class="bi bi-moon-stars-fill" data-theme-icon></i>
-                    </button>
                     <ul class="navbar-nav flex-row topbar-bell">
                         <partial name="_NotificationsBell" />
                     </ul>
+                    <span class="nav-user-text d-none d-md-inline" translate="no">
+                        <i class="bi bi-person-circle me-1"></i>@User.Identity!.Name
+                        <small class="text-muted">(@roleName)</small>
+                    </span>
+                    <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline" translate="no">
+                        <button type="submit" class="btn btn-outline-primary btn-sm"><i class="bi bi-box-arrow-right me-1"></i>@L["Nav.Logout"]</button>
+                    </form>
                 </div>
 
                 <main role="main" class="app-content">
@@ -139,7 +135,7 @@
                     </div>
                 </main>
 
-                <footer class="site-footer">
+                <footer class="site-footer" translate="no">
                     <div class="container-xl d-flex flex-wrap justify-content-between gap-2">
                         <span>@L["Footer.Text"]</span>
                         <a asp-controller="Home" asp-action="Privacy"><i class="bi bi-lock me-1"></i>@L["Footer.Privacy"]</a>
@@ -150,15 +146,15 @@
     }
     else
     {
-        <header>
-            <nav class="navbar navbar-expand-xl site-nav">
+        <header translate="no">
+            <nav class="navbar navbar-expand-lg site-nav">
                 <div class="container-xl">
                     <a class="navbar-brand" asp-controller="Home" asp-action="Index"><i class="bi bi-heart-pulse brand-icon"></i> @L["Brand"]</a>
                     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="@L["Nav.Toggle"]">
                         <span class="navbar-toggler-icon"></span>
                     </button>
                     <div class="collapse navbar-collapse" id="mainNav">
-                        <ul class="navbar-nav me-auto mb-2 mb-xl-0">
+                        <ul class="navbar-nav me-auto mb-2 mb-lg-0">
                             <li class="nav-item">
                                 <a class="nav-link @Active("Home", "Index")" asp-controller="Home" asp-action="Index"><i class="bi bi-house-door me-1"></i>@L["Nav.Home"]</a>
                             </li>
@@ -167,21 +163,18 @@
                             <li class="nav-item"><a class="nav-link" href="@Url.Action("Index", "Home")#contact"><i class="bi bi-envelope me-1"></i>@L["Nav.Contact"]</a></li>
                         </ul>
 
-                        <ul class="navbar-nav align-items-xl-center gap-xl-2 nav-tools-wrap">
-                            <li class="nav-item d-flex align-items-center gap-2">
+                        <ul class="navbar-nav align-items-lg-center gap-lg-2 nav-tools-wrap">
+                            <li class="nav-item">
                                 <div class="lang-switch">
                                     <a class="@(L.Lang == "mk" ? "active" : "")" href="@Url.Action("Set", "Language", new { lang = "mk", returnUrl })">МК</a>
                                     <a class="@(L.Lang == "en" ? "active" : "")" href="@Url.Action("Set", "Language", new { lang = "en", returnUrl })">EN</a>
                                 </div>
-                                <button type="button" class="nav-tool" data-theme-toggle title="@L["Theme.Toggle"]" aria-label="@L["Theme.Toggle"]">
-                                    <i class="bi bi-moon-stars-fill" data-theme-icon></i>
-                                </button>
                             </li>
                             <li class="nav-item">
                                 <a class="nav-link" asp-controller="Account" asp-action="Register"><i class="bi bi-person-plus me-1"></i>@L["Nav.Register"]</a>
                             </li>
                             <li class="nav-item">
-                                <a class="btn btn-primary" asp-controller="Account" asp-action="Login"><i class="bi bi-box-arrow-in-right me-1"></i>@L["Nav.Login"]</a>
+                                <a class="btn btn-primary btn-sm" asp-controller="Account" asp-action="Login"><i class="bi bi-box-arrow-in-right me-1"></i>@L["Nav.Login"]</a>
                             </li>
                         </ul>
                     </div>
@@ -197,12 +190,20 @@
             else
             {
                 <div class="container-xl page-container">
+                    @if (showBack)
+                    {
+                        <div class="back-bar" translate="no">
+                            <button type="button" class="btn btn-outline-primary btn-sm" id="backBtn" data-home="@Url.Action("Index", "Home")">
+                                <i class="bi bi-arrow-left me-1"></i>@L["Common.Back"]
+                            </button>
+                        </div>
+                    }
                     @RenderBody()
                 </div>
             }
         </main>
 
-        <footer class="site-footer">
+        <footer class="site-footer" translate="no">
             <div class="container-xl d-flex flex-wrap justify-content-between gap-2">
                 <span>@L["Footer.Text"]</span>
                 <a asp-controller="Home" asp-action="Privacy"><i class="bi bi-lock me-1"></i>@L["Footer.Privacy"]</a>
@@ -240,8 +241,19 @@
             inputEl.removeClass('field-valid field-invalid');
             inputEl.next('.field-feedback').hide();
         }
+
+        var backBtn = document.getElementById('backBtn');
+        if (backBtn) {
+            backBtn.addEventListener('click', function () {
+                if (window.history.length > 1 && document.referrer) {
+                    window.history.back();
+                } else {
+                    window.location.href = backBtn.getAttribute('data-home');
+                }
+            });
+        }
     </script>
-        @if (L.Lang == "mk")
+    @if (L.Lang == "mk")
     {
         <partial name="_GoogleTranslate" />
     }
