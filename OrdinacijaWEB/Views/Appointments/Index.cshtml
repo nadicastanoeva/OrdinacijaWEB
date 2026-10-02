@@ -19,13 +19,13 @@
         position: relative;
     }
 
-    .ord-confirm-top.is-start {
-        background: linear-gradient(135deg, #2563eb, #0ea5e9);
-    }
+        .ord-confirm-top.is-start {
+            background: linear-gradient(135deg, #2563eb, #0ea5e9);
+        }
 
-    .ord-confirm-top.is-delete {
-        background: linear-gradient(135deg, #ef4444, #be123c);
-    }
+        .ord-confirm-top.is-delete {
+            background: linear-gradient(135deg, #ef4444, #be123c);
+        }
 
     .ord-confirm-icon {
         width: 84px;
@@ -40,23 +40,30 @@
         position: relative;
     }
 
-    .ord-confirm-icon::before,
-    .ord-confirm-icon::after {
-        content: "";
-        position: absolute;
-        inset: 0;
-        border-radius: 50%;
-        border: 2px solid rgba(255, 255, 255, .55);
-        animation: ordPulse 1.8s ease-out infinite;
-    }
+        .ord-confirm-icon::before,
+        .ord-confirm-icon::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            border: 2px solid rgba(255, 255, 255, .55);
+            animation: ordPulse 1.8s ease-out infinite;
+        }
 
-    .ord-confirm-icon::after {
-        animation-delay: .9s;
-    }
+        .ord-confirm-icon::after {
+            animation-delay: .9s;
+        }
 
     @@keyframes ordPulse {
-        0% { transform: scale(1); opacity: .9; }
-        100% { transform: scale(1.7); opacity: 0; }
+        0% {
+            transform: scale(1);
+            opacity: .9;
+        }
+
+        100% {
+            transform: scale(1.7);
+            opacity: 0;
+        }
     }
 
     .ord-confirm-top h5 {
@@ -117,19 +124,19 @@
         padding: 18px 28px 26px;
     }
 
-    .ord-confirm-footer button {
-        flex: 1;
-        border: 0;
-        border-radius: 14px;
-        padding: 12px;
-        font-weight: 700;
-        transition: transform .12s ease, filter .12s ease;
-    }
+        .ord-confirm-footer button {
+            flex: 1;
+            border: 0;
+            border-radius: 14px;
+            padding: 12px;
+            font-weight: 700;
+            transition: transform .12s ease, filter .12s ease;
+        }
 
-    .ord-confirm-footer button:hover {
-        transform: translateY(-1px);
-        filter: brightness(1.05);
-    }
+            .ord-confirm-footer button:hover {
+                transform: translateY(-1px);
+                filter: brightness(1.05);
+            }
 
     .ord-confirm-cancel {
         background: #f1f5f9;
@@ -168,13 +175,20 @@
         animation: ordToastIn .25s ease-out;
     }
 
-    .ord-toast.is-error {
-        background: #7f1d1d;
-    }
+        .ord-toast.is-error {
+            background: #7f1d1d;
+        }
 
     @@keyframes ordToastIn {
-        from { transform: translateX(30px); opacity: 0; }
-        to { transform: translateX(0); opacity: 1; }
+        from {
+            transform: translateX(30px);
+            opacity: 0;
+        }
+
+        to {
+            transform: translateX(0);
+            opacity: 1;
+        }
     }
 
     .ord-actions {
@@ -198,10 +212,10 @@
         transition: transform .12s ease, box-shadow .12s ease, filter .12s ease;
     }
 
-    .ord-act-primary:hover {
-        transform: translateY(-1px);
-        filter: brightness(1.06);
-    }
+        .ord-act-primary:hover {
+            transform: translateY(-1px);
+            filter: brightness(1.06);
+        }
 
     .ord-act-start {
         background: linear-gradient(135deg, #0d6efd, #0a58ca);
@@ -228,12 +242,12 @@
         transition: background .12s ease, color .12s ease, border-color .12s ease;
     }
 
-    .ord-act-icon:hover,
-    .ord-act-icon.show {
-        background: #eef4ff;
-        color: #0d6efd;
-        border-color: #b6d0ff;
-    }
+        .ord-act-icon:hover,
+        .ord-act-icon.show {
+            background: #eef4ff;
+            color: #0d6efd;
+            border-color: #b6d0ff;
+        }
 
     .ord-act-menu {
         border: 0;
@@ -243,23 +257,23 @@
         box-shadow: 0 12px 32px rgba(0, 0, 0, .16);
     }
 
-    .ord-act-menu .dropdown-item {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        border-radius: 8px;
-        padding: 8px 12px;
-        font-size: 0.9rem;
-        font-weight: 500;
-    }
+        .ord-act-menu .dropdown-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-radius: 8px;
+            padding: 8px 12px;
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
 
-    .ord-act-menu .dropdown-item:hover {
-        background: #f1f5f9;
-    }
+            .ord-act-menu .dropdown-item:hover {
+                background: #f1f5f9;
+            }
 
-    .ord-act-menu .dropdown-item.text-danger:hover {
-        background: #fef2f2;
-    }
+            .ord-act-menu .dropdown-item.text-danger:hover {
+                background: #fef2f2;
+            }
 
     .table-responsive {
         overflow: visible;
@@ -282,8 +296,20 @@
             overflow: visible !important;
         }
 
-        header, footer, .no-print, .container-fluid {
+        header, footer, .no-print, .container-fluid,
+        .app-sidebar, .app-topbar, .site-footer {
             display: none !important;
+        }
+
+        .app-shell, .app-main, .app-content {
+            display: block !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+
+        .page-container {
+            padding: 0 !important;
+            max-width: none !important;
         }
 
         .container, main {
@@ -301,56 +327,56 @@
             padding: 0;
         }
 
-        #printArea .print-header {
-            text-align: center;
-            margin-bottom: 12px;
-            border-bottom: 2px solid #000;
-            padding-bottom: 8px;
-        }
+            #printArea .print-header {
+                text-align: center;
+                margin-bottom: 12px;
+                border-bottom: 2px solid #000;
+                padding-bottom: 8px;
+            }
 
-        #printArea .print-header h2 {
-            font-size: 16pt;
-            margin: 0;
-        }
+                #printArea .print-header h2 {
+                    font-size: 16pt;
+                    margin: 0;
+                }
 
-        #printArea .print-header h4,
-        #printArea .print-header p {
-            font-size: 9pt;
-            margin: 2px 0 0 0;
-        }
+                #printArea .print-header h4,
+                #printArea .print-header p {
+                    font-size: 9pt;
+                    margin: 2px 0 0 0;
+                }
 
-        #printArea table {
-            width: 100%;
-            table-layout: fixed;
-            border-collapse: collapse;
-            margin-top: 8px;
-            font-size: 9pt;
-        }
+            #printArea table {
+                width: 100%;
+                table-layout: fixed;
+                border-collapse: collapse;
+                margin-top: 8px;
+                font-size: 9pt;
+            }
 
-        #printArea table th,
-        #printArea table td {
-            border: 1px solid #444;
-            padding: 4px 6px;
-            text-align: left;
-            color: #000;
-            background: transparent;
-            -webkit-print-color-adjust: exact;
-            word-wrap: break-word;
-            overflow-wrap: break-word;
-        }
+                #printArea table th,
+                #printArea table td {
+                    border: 1px solid #444;
+                    padding: 4px 6px;
+                    text-align: left;
+                    color: #000;
+                    background: transparent;
+                    -webkit-print-color-adjust: exact;
+                    word-wrap: break-word;
+                    overflow-wrap: break-word;
+                }
 
-        #printArea table th {
-            background-color: #f2f2f2 !important;
-            font-weight: bold;
-        }
+                #printArea table th {
+                    background-color: #f2f2f2 !important;
+                    font-weight: bold;
+                }
 
-        #printArea table tr {
-            page-break-inside: avoid;
-        }
+                #printArea table tr {
+                    page-break-inside: avoid;
+                }
     }
 </style>
 
-<div id="printArea"></div>
+<div id="printArea" translate="no"></div>
 
 <div class="container-fluid py-3">
     @if (TempData["Success"] != null)
@@ -809,6 +835,68 @@
                 });
         }
 
+        var exportText = @(Json.Serialize(new Dictionary<string, string>
+        {
+                ["title"] = L["Export.Title"],
+                ["doctor"] = L["Export.Doctor"],
+                ["generated"] = L["Export.Generated"],
+                ["dateTime"] = L["Export.DateTime"],
+                ["date"] = L["Export.Date"],
+                ["time"] = L["Export.Time"],
+                ["patient"] = L["Export.Patient"],
+                ["doctorCol"] = L["Export.DoctorCol"],
+                ["specialty"] = L["Export.Specialty"],
+                ["status"] = L["Export.Status"],
+                ["drPrefix"] = L["Export.DrPrefix"],
+                ["none"] = L["Export.None"],
+                ["noData"] = L["Export.NoData"],
+                ["printError"] = L["Export.PrintError"],
+                ["csvError"] = L["Export.CsvError"],
+                ["locale"] = L.IsEnglish ? "en-GB" : "mk-MK"
+        }));
+
+        var statusText = @(Json.Serialize(new Dictionary<string, string>
+        {
+                ["Scheduled"] = L["Status.Scheduled"],
+                ["InProgress"] = L["Status.InProgress"],
+                ["Completed"] = L["Status.Completed"],
+                ["Canceled"] = L["Status.Canceled"],
+                ["Cancelled"] = L["Status.Canceled"]
+        }));
+
+        var specialtyText = @(Json.Serialize(new Dictionary<string, string>
+        {
+                ["General Practice"] = L["Spec.GeneralPractice"],
+                ["Cardiology"] = L["Spec.Cardiology"],
+                ["Dermatology"] = L["Spec.Dermatology"],
+                ["Neurology"] = L["Spec.Neurology"],
+                ["Orthopedics"] = L["Spec.Orthopedics"],
+                ["Pediatrics"] = L["Spec.Pediatrics"],
+                ["Psychiatry"] = L["Spec.Psychiatry"],
+                ["Ophthalmology"] = L["Spec.Ophthalmology"],
+                ["Gynecology"] = L["Spec.Gynecology"],
+                ["Urology"] = L["Spec.Urology"],
+                ["Dentistry"] = L["Spec.Dentistry"],
+                ["Endocrinology"] = L["Spec.Endocrinology"],
+                ["Oncology"] = L["Spec.Oncology"],
+                ["Radiology"] = L["Spec.Radiology"],
+                ["ENT"] = L["Spec.ENT"]
+        }));
+
+        function trStatus(s) {
+            var key = (s || '').replace(/\s/g, '');
+            return statusText[key] || s || '';
+        }
+
+        function trSpecialty(s) {
+            return specialtyText[s] || s || '';
+        }
+
+        function esc(s) {
+            return String(s == null ? '' : s)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+
         function printAppointments() {
             $.get('@Url.Action("GetAppointmentsForExport", "Appointments")', $('#filterForm').serialize(), function (data) {
                 buildPrintArea(data || []);
@@ -816,7 +904,7 @@
                     window.print();
                 }, 50);
             }).fail(function () {
-                ordToast('Unable to load appointments for printing.', true);
+                ordToast(exportText.printError, true);
             });
         }
 
@@ -824,11 +912,11 @@
             var html = '';
 
             html += '<div class="print-header">';
-            html += '<h2>Healthcare Clinic - Appointments Report</h2>';
+            html += '<h2>' + esc(exportText.title) + '</h2>';
             if (currentDoctorName) {
-                html += '<h4 style="margin-top:5px;color:#333;">Doctor: ' + currentDoctorName + '</h4>';
+                html += '<h4 style="margin-top:5px;color:#333;">' + esc(exportText.doctor) + ': ' + esc(currentDoctorName) + '</h4>';
             }
-            html += '<p>Generated on: ' + new Date().toLocaleString() + '</p>';
+            html += '<p>' + esc(exportText.generated) + ': ' + new Date().toLocaleString(exportText.locale) + '</p>';
             html += '</div>';
 
             if (appointments && appointments.length > 0) {
@@ -840,25 +928,25 @@
                 if (rowCount > 45) fontSize = 5;
 
                 var table = '<table style="font-size:' + fontSize + 'pt;">';
-                table += '<thead><tr><th>Date & Time</th><th>Patient</th><th>Doctor</th><th>Specialty</th><th>Status</th></tr></thead>';
+                table += '<thead><tr><th>' + esc(exportText.dateTime) + '</th><th>' + esc(exportText.patient) + '</th><th>' + esc(exportText.doctorCol) + '</th><th>' + esc(exportText.specialty) + '</th><th>' + esc(exportText.status) + '</th></tr></thead>';
                 table += '<tbody>';
 
                 appointments.forEach(function (a) {
                     var dateStr = a.appointmentDate ? a.appointmentDate.substring(0, 10) : '';
                     var timeStr = a.appointmentTime || '';
                     table += '<tr>';
-                    table += '<td>' + dateStr + ' ' + timeStr + '</td>';
-                    table += '<td>' + (a.patientName || '') + '</td>';
-                    table += '<td>Dr. ' + (a.doctorName || '') + '</td>';
-                    table += '<td>' + (a.specialty || '') + '</td>';
-                    table += '<td>' + (a.status || '') + '</td>';
+                    table += '<td>' + esc(dateStr + ' ' + timeStr) + '</td>';
+                    table += '<td>' + esc(a.patientName) + '</td>';
+                    table += '<td>' + esc(exportText.drPrefix + ' ' + (a.doctorName || '')) + '</td>';
+                    table += '<td>' + esc(trSpecialty(a.specialty)) + '</td>';
+                    table += '<td>' + esc(trStatus(a.status)) + '</td>';
                     table += '</tr>';
                 });
 
                 table += '</tbody></table>';
                 html += table;
             } else {
-                html += '<p>No appointments found.</p>';
+                html += '<p>' + esc(exportText.noData) + '</p>';
             }
 
             document.getElementById('printArea').innerHTML = html;
@@ -883,20 +971,21 @@
         function exportToCSV() {
             $.get('@Url.Action("GetAppointmentsForExport", "Appointments")', $('#filterForm').serialize(), function (data) {
                 if (!data || data.length === 0) {
-                    ordToast('No data to export.', true);
+                    ordToast(exportText.noData, true);
                     return;
                 }
 
                 var csvContent = "data:text/csv;charset=utf-8,\uFEFF";
-                csvContent += "Date,Time,Patient,Doctor,Specialty,Status\n";
+                csvContent += [exportText.date, exportText.time, exportText.patient, exportText.doctorCol, exportText.specialty, exportText.status]
+                    .map(function (h) { return '"' + String(h).replace(/"/g, '""') + '"'; }).join(",") + "\n";
 
                 data.forEach(function (a) {
                     var dateStr = a.appointmentDate ? a.appointmentDate.substring(0, 10) : '';
                     var timeStr = a.appointmentTime || '';
                     var patient = '"' + (a.patientName || '').replace(/"/g, '""') + '"';
-                    var doctor = '"Dr. ' + (a.doctorName || '').replace(/"/g, '""') + '"';
-                    var specialty = '"' + (a.specialty || '').replace(/"/g, '""') + '"';
-                    var status = '"' + (a.status || '').replace(/"/g, '""') + '"';
+                    var doctor = '"' + (exportText.drPrefix + ' ' + (a.doctorName || '')).replace(/"/g, '""') + '"';
+                    var specialty = '"' + trSpecialty(a.specialty).replace(/"/g, '""') + '"';
+                    var status = '"' + trStatus(a.status).replace(/"/g, '""') + '"';
 
                     csvContent += [dateStr, timeStr, patient, doctor, specialty, status].join(",") + "\n";
                 });
@@ -909,7 +998,7 @@
                 link.click();
                 document.body.removeChild(link);
             }).fail(function () {
-                ordToast('Error exporting CSV.', true);
+                ordToast(exportText.csvError, true);
             });
         }
     </script>

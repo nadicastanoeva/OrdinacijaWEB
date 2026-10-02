@@ -2,112 +2,104 @@
 
 @{
     ViewData["Title"] = "Notifications";
+    bool isAdmin = User.IsInRole("Administrator");
+    int unread = Model?.Count(n => !n.IsRead) ?? 0;
 }
 
-<div class="container-fluid py-3">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h3 class="fw-bold mb-0"><i class="bi bi-bell-fill me-2"></i>Notifications</h3>
-        <div class="d-flex gap-2">
-            @if (User.IsInRole("Administrator"))
-            {
-                <a asp-action="Deleted" class="btn btn-outline-secondary btn-sm">
-                    <i class="bi bi-trash3 me-1"></i> Deleted Notifications
-                </a>
-            }
-            <form asp-action="MarkAllAsRead" method="post">
-                @Html.AntiForgeryToken()
-                <button type="submit" class="btn btn-outline-primary btn-sm">
-                    <i class="bi bi-check2-all me-1"></i> Mark all as read
-                </button>
-            </form>
-        </div>
+<div class="page-head">
+    <div>
+        <h1>Notifications</h1>
+        <p>@unread unread</p>
     </div>
+    <div class="d-flex flex-wrap gap-2">
+        @if (isAdmin)
+        {
+            <a asp-action="Deleted" class="btn btn-outline-secondary"><i class="bi bi-trash3 me-1"></i>Deleted notifications</a>
+        }
+        <form asp-action="MarkAllAsRead" method="post">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-outline-primary"><i class="bi bi-check2-all me-1"></i>Mark all as read</button>
+        </form>
+    </div>
+</div>
 
-    @if (TempData["Success"] != null)
-    {
-        <div class="alert alert-success alert-dismissible fade show mb-3" role="alert">
-            @TempData["Success"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    }
-    @if (TempData["Error"] != null)
-    {
-        <div class="alert alert-danger alert-dismissible fade show mb-3" role="alert">
-            @TempData["Error"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    }
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        @TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
 
-    <div class="card border-0 shadow-sm rounded-3">
-        <div class="card-body p-0">
-            @if (Model != null && Model.Any())
-            {
-                <div class="list-group list-group-flush">
-                    @foreach (var n in Model)
-                    {
-                        <div class="list-group-item p-3 @(!n.IsRead ? "bg-light" : "") d-flex justify-content-between align-items-center">
-                            <div>
-                                <div class="d-flex align-items-center mb-1">
-                                    <h6 class="mb-0 fw-bold me-2">@n.Title</h6>
-                                    @if (!n.IsRead)
-                                    {
-                                        <span class="badge bg-primary rounded-pill">New</span>
-                                    }
-                                </div>
-                                <p class="mb-1 text-muted small">@n.Message</p>
-                                <small class="text-secondary opacity-75">
-                                    <i class="bi bi-clock me-1"></i>@n.CreatedAt.ToString("dd.MM.yyyy HH:mm")
-                                </small>
-                            </div>
-                            <div class="d-flex gap-2">
-                                @if (!n.IsRead)
-                                {
-                                    <button class="btn btn-sm btn-outline-secondary mark-read-btn" data-id="@n.Id">
-                                        <i class="bi bi-check2"></i> Mark as read
-                                    </button>
-                                }
-                                @if (User.IsInRole("Administrator"))
-                                {
-                                    <form asp-action="Delete" asp-route-id="@n.Id" method="post" class="d-inline" onsubmit="return confirm('Delete this notification?');">
-                                        @Html.AntiForgeryToken()
-                                        <button type="submit" class="btn btn-sm btn-outline-danger">
-                                            <i class="bi bi-trash"></i> Delete
-                                        </button>
-                                    </form>
-                                }
-                            </div>
+<div class="notif-list">
+    @if (Model != null && Model.Any())
+    {
+        @foreach (var n in Model)
+        {
+            <div class="notif-item @(n.IsRead ? "" : "unread")">
+                <a href="@n.OpenUrl" class="notif-main">
+                    <div class="notif-ico t-@n.TypeClass"><i class="bi @n.IconClass"></i></div>
+                    <div class="notif-text">
+                        <div class="notif-title">
+                            @n.Title
+                            @if (!n.IsRead)
+                            {
+                                <span class="notif-new">New</span>
+                            }
                         </div>
+                        <div class="notif-msg">@n.Message</div>
+                        <div class="notif-time" translate="no"><i class="bi bi-clock me-1"></i>@n.CreatedAt.ToString("dd.MM.yyyy HH:mm")</div>
+                    </div>
+                    @if (n.LinkUrl != null)
+                    {
+                        <i class="bi bi-chevron-right notif-go"></i>
+                    }
+                </a>
+                <div class="notif-actions">
+                    @if (!n.IsRead)
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-secondary mark-read-btn" data-id="@n.Id" title="Mark as read"><i class="bi bi-check2"></i></button>
+                    }
+                    @if (isAdmin)
+                    {
+                        <form asp-action="Delete" asp-route-id="@n.Id" method="post" onsubmit="return confirm('Delete this notification?');">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash3"></i></button>
+                        </form>
                     }
                 </div>
-            }
-            else
-            {
-                <div class="p-4 text-center text-muted">
-                    <i class="bi bi-bell-slash fs-3 d-block mb-2"></i>
-                    No notifications found.
-                </div>
-            }
-        </div>
-    </div>
+            </div>
+        }
+    }
+    else
+    {
+        <div class="empty-state"><i class="bi bi-bell-slash"></i>No notifications found.</div>
+    }
 </div>
 
 @section Scripts {
     <script>
-        document.querySelectorAll('.mark-read-btn').forEach(button => {
+        document.querySelectorAll('.mark-read-btn').forEach(function (button) {
             button.addEventListener('click', function () {
-                const id = this.getAttribute('data-id');
-                const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+                var id = this.getAttribute('data-id');
+                var tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
+                var token = tokenInput ? tokenInput.value : '';
 
-                const formData = new FormData();
+                var formData = new FormData();
                 formData.append('id', id);
 
                 fetch('/Notifications/MarkAsRead', {
                     method: 'POST',
-                    headers: {
-                        'RequestVerificationToken': token
-                    },
+                    headers: { 'RequestVerificationToken': token },
                     body: formData
-                }).then(response => {
+                }).then(function (response) {
                     if (response.ok) {
                         location.reload();
                     }

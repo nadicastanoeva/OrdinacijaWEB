@@ -112,9 +112,12 @@ namespace OrdinacijaWEB.Controllers
         }
 
         [Authorize(Roles = "Doctor")]
-        public async Task<IActionResult> DoctorDashboard()
+        public async Task<IActionResult> DoctorDashboard(DateTime? date)
         {
             var model = new DoctorDashboardViewModel();
+            var today = DateTime.Today;
+            var selected = (date ?? today).Date;
+            model.SelectedDate = selected;
 
             try
             {
@@ -130,7 +133,6 @@ namespace OrdinacijaWEB.Controllers
                 model.DoctorName = doctor?.FullName ?? string.Empty;
 
                 var all = await _repository.GetAllFilteredAppointmentsAsync(new AppointmentFilterModel { DoctorId = doctorId });
-                var today = DateTime.Today;
 
                 model.TotalAppointments = all.Count;
                 model.PatientCount = all.Select(a => a.PatientId).Distinct().Count();
@@ -147,6 +149,23 @@ namespace OrdinacijaWEB.Controllers
 
                 var todays = await _repository.GetDailyScheduleAsync(doctorId, today);
                 model.TodaysSchedule = todays.OrderBy(a => a.AppointmentTime).ToList();
+
+                if (selected == today)
+                {
+                    model.DaySchedule = model.TodaysSchedule;
+                }
+                else
+                {
+                    var day = await _repository.GetDailyScheduleAsync(doctorId, selected);
+                    model.DaySchedule = day.OrderBy(a => a.AppointmentTime).ToList();
+                }
+
+                var weekStart = selected.AddDays(-(((int)selected.DayOfWeek + 6) % 7));
+                for (int i = 0; i < 7; i++)
+                {
+                    var d = weekStart.AddDays(i);
+                    model.WeekCounts[d] = all.Count(a => a.Status != "Canceled" && a.AppointmentDate.Date == d);
+                }
 
                 var firstMonth = new DateTime(today.Year, today.Month, 1).AddMonths(-5);
                 for (int i = 0; i < 6; i++)

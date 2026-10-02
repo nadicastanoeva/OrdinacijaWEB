@@ -1,4 +1,5 @@
-﻿@model OrdinacijaWEB.Models.DoctorDashboardViewModel
+﻿@using System.Globalization
+@model OrdinacijaWEB.Models.DoctorDashboardViewModel
 
 @{
     ViewData["Title"] = "My Dashboard";
@@ -12,6 +13,8 @@
         _ => "status-scheduled"
     };
 
+    string D(DateTime d) => d.ToString("yyyy-MM-dd");
+    bool isToday = Model.SelectedDate.Date == DateTime.Today;
     int statusTotal = Model.ScheduledCount + Model.CompletedCount + Model.CanceledCount;
 }
 
@@ -21,8 +24,7 @@
         <p>@(string.IsNullOrEmpty(Model.DoctorName) ? "Your" : "Dr. " + Model.DoctorName + "'s") schedule and figures. Only your own data is shown.</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
-        <a asp-controller="Schedule" asp-action="Day" class="btn btn-primary"><i class="bi bi-calendar2-day me-1"></i>Daily schedule</a>
-        <a asp-controller="WorkingHours" asp-action="Index" class="btn btn-outline-secondary"><i class="bi bi-clock me-1"></i>Working hours</a>
+        <a asp-controller="WorkingHours" asp-action="Index" class="btn btn-outline-primary"><i class="bi bi-clock me-1"></i>Working hours</a>
     </div>
 </div>
 
@@ -56,18 +58,49 @@ else
     </div>
 
     <div class="row g-3 mb-3">
-        <div class="col-lg-6">
+        <div class="col-lg-7">
             <div class="panel">
                 <div class="panel-head">
-                    <h2>Today's schedule</h2>
-                    <a asp-controller="Schedule" asp-action="Day" class="panel-link">Full day view</a>
+                    <h2>@(isToday ? "Today's schedule" : "Schedule")</h2>
+                    <a asp-controller="Appointments" asp-action="Index" class="panel-link">All appointments</a>
                 </div>
-                @if (Model.TodaysSchedule.Any())
+
+                <div class="day-nav" translate="no">
+                    <a class="day-btn" asp-action="DoctorDashboard" asp-route-date="@D(Model.SelectedDate.AddDays(-1))" aria-label="Previous day"><i class="bi bi-chevron-left"></i></a>
+                    <form method="get" asp-action="DoctorDashboard" class="day-pick">
+                        <i class="bi bi-calendar3"></i>
+                        <input type="date" name="date" value="@D(Model.SelectedDate)" onchange="this.form.submit()" />
+                    </form>
+                    <a class="day-btn" asp-action="DoctorDashboard" asp-route-date="@D(Model.SelectedDate.AddDays(1))" aria-label="Next day"><i class="bi bi-chevron-right"></i></a>
+                    @if (!isToday)
+                    {
+                        <a class="day-today" asp-action="DoctorDashboard">Today</a>
+                    }
+                </div>
+
+                <div class="day-strip" translate="no">
+                    @foreach (var kv in Model.WeekCounts)
+                    {
+                        bool active = kv.Key.Date == Model.SelectedDate.Date;
+                        <a class="day-chip @(active ? "active" : "") @(kv.Key.Date == DateTime.Today ? "is-today" : "")" asp-action="DoctorDashboard" asp-route-date="@D(kv.Key)">
+                            <span class="dn">@kv.Key.ToString("ddd", CultureInfo.InvariantCulture)</span>
+                            <span class="dd">@kv.Key.Day</span>
+                            @if (kv.Value > 0)
+                            {
+                                <span class="dc">@kv.Value</span>
+                            }
+                        </a>
+                    }
+                </div>
+
+                <div class="day-label">@Model.SelectedDate.ToString("dddd, dd MMMM yyyy", CultureInfo.InvariantCulture)</div>
+
+                @if (Model.DaySchedule.Any())
                 {
-                    @foreach (var appt in Model.TodaysSchedule)
+                    @foreach (var appt in Model.DaySchedule)
                     {
                         <div class="appt-row">
-                            <div class="time-tile">@appt.AppointmentTime.ToString(@"hh\:mm")</div>
+                            <div class="time-tile" translate="no">@appt.AppointmentTime.ToString(@"hh\:mm")</div>
                             <div class="appt-info">
                                 <strong>@appt.PatientName</strong>
                                 <small>@appt.Specialty</small>
@@ -79,25 +112,24 @@ else
                 }
                 else
                 {
-                    <div class="empty-state"><i class="bi bi-calendar-check"></i>No appointments today.</div>
+                    <div class="empty-state"><i class="bi bi-calendar-check"></i>No appointments on this day.</div>
                 }
             </div>
         </div>
-        <div class="col-lg-6">
+        <div class="col-lg-5">
             <div class="panel">
                 <div class="panel-head">
                     <h2>Upcoming appointments</h2>
-                    <a asp-controller="Appointments" asp-action="Index" class="panel-link">All appointments</a>
                 </div>
                 @if (Model.UpcomingAppointments.Any())
                 {
                     @foreach (var appt in Model.UpcomingAppointments)
                     {
                         <div class="appt-row">
-                            <div class="date-tile"><strong>@appt.AppointmentDate.ToString("dd")</strong><span>@appt.AppointmentDate.ToString("MMM")</span></div>
+                            <div class="date-tile" translate="no"><strong>@appt.AppointmentDate.ToString("dd")</strong><span>@appt.AppointmentDate.ToString("MMM", CultureInfo.InvariantCulture)</span></div>
                             <div class="appt-info">
                                 <strong>@appt.PatientName</strong>
-                                <small>@appt.AppointmentTime.ToString(@"hh\:mm")</small>
+                                <small translate="no">@appt.AppointmentTime.ToString(@"hh\:mm")</small>
                             </div>
                             <a asp-controller="Appointments" asp-action="Details" asp-route-id="@appt.Id" class="appt-go" aria-label="View appointment"><i class="bi bi-chevron-right"></i></a>
                         </div>
@@ -159,13 +191,13 @@ else
         <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
         <script>
             (function () {
-                Chart.defaults.font.family = '"Segoe UI", system-ui, sans-serif';
+                Chart.defaults.font.family = '"Inter", "Segoe UI", system-ui, sans-serif';
                 Chart.defaults.color = '#5f7280';
                 new Chart(document.getElementById('doctorMonthlyChart'), {
                     type: 'bar',
                     data: {
                         labels: @Json.Serialize(Model.Monthly.Select(x => x.Label)),
-                        datasets: [{ label: 'Appointments', data: @Json.Serialize(Model.Monthly.Select(x => x.Count)), backgroundColor: '#0f6e6a', borderRadius: 4 }]
+                        datasets: [{ label: 'Appointments', data: @Json.Serialize(Model.Monthly.Select(x => x.Count)), backgroundColor: '#0d9488', borderRadius: 6 }]
                     },
                     options: {
                         responsive: true,

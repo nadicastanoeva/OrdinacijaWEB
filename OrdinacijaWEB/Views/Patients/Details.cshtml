@@ -1,109 +1,113 @@
 ﻿@model OrdinacijaWEB.Models.Patient
 @using OrdinacijaWEB.Models
+@using OrdinacijaWEB.Helpers
+@using System.Globalization
 
 @{
     ViewData["Title"] = "Patient Details";
-    var records = ViewBag.MedicalRecords as List<MedicalRecordViewModel> ?? new List<MedicalRecordViewModel>();
+    var records = (ViewBag.MedicalRecords as List<MedicalRecordViewModel> ?? new List<MedicalRecordViewModel>())
+        .OrderByDescending(r => r.RecordDate)
+        .ToList();
+    bool isAdmin = User.IsInRole("Administrator");
+    int? age = EmbgHelper.Age(Model.EMBG);
+    string? gender = EmbgHelper.Gender(Model.EMBG);
+    DateTime? birth = EmbgHelper.BirthDate(Model.EMBG);
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h2>Patient Details</h2>
-    <a asp-action="Index" class="btn btn-outline-secondary">
-        <i class="bi bi-arrow-left me-1"></i>Back to List
-    </a>
+<div class="pro-hero">
+    <div class="pro-avatar" translate="no">@EmbgHelper.Initials(Model.FullName)</div>
+    <div class="pro-main">
+        <h1>@Model.FullName</h1>
+        <div class="pro-tags">
+            @if (age != null)
+            {
+                <span class="pro-tag"><i class="bi bi-person"></i>@age years</span>
+            }
+            @if (gender != null)
+            {
+                <span class="pro-tag"><i class="bi @(gender == "Female" ? "bi-gender-female" : "bi-gender-male")"></i>@gender</span>
+            }
+            @if (birth != null)
+            {
+                <span class="pro-tag" translate="no"><i class="bi bi-calendar-event"></i>@birth.Value.ToString("dd.MM.yyyy")</span>
+            }
+        </div>
+    </div>
+    <div class="pro-actions">
+        @if (isAdmin)
+        {
+            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-light"><i class="bi bi-pencil me-1"></i>Edit</a>
+        }
+        <a asp-action="Index" class="btn btn-outline-light"><i class="bi bi-arrow-left me-1"></i>Back to list</a>
+    </div>
 </div>
-<hr />
 
-<div class="row g-4">
-    <div class="col-lg-4">
-        <div class="card border-0 shadow-sm rounded-3">
-            <div class="card-body">
-                <h5 class="card-title fw-bold text-primary mb-3">
-                    <i class="bi bi-person-badge me-2"></i>@Model.FullName
-                </h5>
-                <dl class="row mb-0">
-                    <dt class="col-sm-4 text-muted">EMBG:</dt>
-                    <dd class="col-sm-8 fw-semibold">@Model.EMBG</dd>
-
-                    <dt class="col-sm-4 text-muted">Phone:</dt>
-                    <dd class="col-sm-8">@(Model.Phone ?? "N/A")</dd>
-
-                    <dt class="col-sm-4 text-muted">Email:</dt>
-                    <dd class="col-sm-8">@(Model.Email ?? "N/A")</dd>
-                </dl>
-            </div>
-            <div class="card-footer bg-light border-0 py-3">
-                @if (User.IsInRole("Administrator"))
-                {
-                    <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-warning me-2">
-                        <i class="bi bi-pencil me-1"></i>Edit
-                    </a>
-                }
-                <a asp-action="Index" class="btn btn-secondary">Back to List</a>
-            </div>
+<div class="row g-3 mb-3">
+    <div class="col-md-6 col-xl-3">
+        <div class="stat-box">
+            <i class="bi bi-card-text"></i>
+            <div><small>EMBG</small><strong translate="no">@Model.EMBG</strong></div>
         </div>
     </div>
-
-    <div class="col-lg-8">
-        <div class="card border-0 shadow-sm rounded-3">
-            <div class="card-header bg-white py-3 border-bottom">
-                <h5 class="mb-0 text-primary">
-                    <i class="bi bi-journal-medical me-2"></i>Medical History & Records
-                </h5>
-            </div>
-            <div class="card-body p-0">
-                @if (records.Any())
-                {
-                    <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0">
-                            <thead class="bg-light">
-                                <tr>
-                                    <th class="ps-3">Date</th>
-                                    <th>Anamnesis</th>
-                                    <th>Diagnosis</th>
-                                    <th>Therapy</th>
-                                    @if (User.IsInRole("Administrator"))
-                                    {
-                                        <th class="text-end pe-3">Actions</th>
-                                    }
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var rec in records)
-                                {
-                                    <tr>
-                                        <td class="ps-3 fw-bold text-nowrap">
-                                            <i class="bi bi-calendar3 me-1 text-muted"></i>
-                                            @rec.RecordDate.ToString("yyyy-MM-dd")
-                                        </td>
-                                        <td>@rec.Anamnesis</td>
-                                        <td><span class="badge bg-warning text-dark">@rec.Diagnosis</span></td>
-                                        <td>@rec.Therapy</td>
-                                        @if (User.IsInRole("Administrator"))
-                                        {
-                                            <td class="text-end pe-3">
-                                                <form asp-controller="MedicalRecord" asp-action="Delete" asp-route-id="@rec.Id" asp-route-patientId="@rec.PatientId" method="post" class="d-inline" onsubmit="return confirm('Delete this medical record?');">
-                                                    @Html.AntiForgeryToken()
-                                                    <button type="submit" class="btn btn-sm btn-outline-danger">
-                                                        <i class="bi bi-trash"></i> Delete
-                                                    </button>
-                                                </form>
-                                            </td>
-                                        }
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                }
-                else
-                {
-                    <div class="text-center py-4 text-muted">
-                        <i class="bi bi-folder-x fs-3 d-block mb-2"></i>
-                        No medical records found for this patient.
-                    </div>
-                }
-            </div>
+    <div class="col-md-6 col-xl-3">
+        <div class="stat-box">
+            <i class="bi bi-telephone"></i>
+            <div><small>Phone</small><strong translate="no">@(string.IsNullOrEmpty(Model.Phone) ? "-" : Model.Phone)</strong></div>
         </div>
     </div>
+    <div class="col-md-6 col-xl-3">
+        <div class="stat-box">
+            <i class="bi bi-envelope"></i>
+            <div><small>Email</small><strong translate="no" class="text-break">@(string.IsNullOrEmpty(Model.Email) ? "-" : Model.Email)</strong></div>
+        </div>
+    </div>
+    <div class="col-md-6 col-xl-3">
+        <div class="stat-box">
+            <i class="bi bi-clipboard2-pulse"></i>
+            <div><small>Medical records</small><strong translate="no">@records.Count</strong></div>
+        </div>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-head">
+        <h2>Medical history</h2>
+        @if (records.Any())
+        {
+            <span class="text-muted small" translate="no">Last visit: @records.First().RecordDate.ToString("dd.MM.yyyy")</span>
+        }
+    </div>
+
+    @if (records.Any())
+    {
+        <div class="rec-list">
+            @foreach (var rec in records)
+            {
+                <div class="rec-item">
+                    <div class="rec-date" translate="no">
+                        <strong>@rec.RecordDate.ToString("dd")</strong>
+                        <span>@rec.RecordDate.ToString("MMM yyyy", CultureInfo.InvariantCulture)</span>
+                    </div>
+                    <div class="rec-body">
+                        <div class="rec-top">
+                            <span class="rec-diag"><i class="bi bi-activity me-1"></i>@rec.Diagnosis</span>
+                            @if (isAdmin)
+                            {
+                                <form asp-controller="MedicalRecord" asp-action="Delete" asp-route-id="@rec.Id" asp-route-patientId="@rec.PatientId" method="post" onsubmit="return confirm('Delete this medical record?');">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash3"></i></button>
+                                </form>
+                            }
+                        </div>
+                        <div class="rec-row"><label>Anamnesis</label><p>@rec.Anamnesis</p></div>
+                        <div class="rec-row"><label>Therapy</label><p>@rec.Therapy</p></div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="empty-state"><i class="bi bi-folder-x"></i>No medical records found for this patient.</div>
+    }
 </div>

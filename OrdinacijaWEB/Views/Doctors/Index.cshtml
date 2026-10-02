@@ -1,4 +1,5 @@
 ﻿@model OrdinacijaWEB.Models.PagedResult<OrdinacijaWEB.Models.Doctor>
+@using OrdinacijaWEB.Helpers
 
 @{
     ViewData["Title"] = "Doctors";
@@ -6,9 +7,16 @@
     string sort = ViewBag.Sort as string ?? "name";
     bool isDesc = (bool)(ViewBag.Desc ?? false);
     bool isAdmin = User.IsInRole("Administrator");
+    int todayNum = DateTime.Today.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)DateTime.Today.DayOfWeek;
+    string[] dayLetters = { "M", "T", "W", "T", "F", "S", "S" };
 
     string SortUrl(string column) => Url.Action("Index", new { search, sort = column, desc = sort == column && !isDesc, page = 1, pageSize = Model.PageSize })!;
-    string Mark(string column) => sort == column ? (isDesc ? " (desc)" : " (asc)") : string.Empty;
+    Microsoft.AspNetCore.Html.HtmlString Arrow(string column) => new(sort == column ? (isDesc ? " <i class=\"bi bi-arrow-down-short\"></i>" : " <i class=\"bi bi-arrow-up-short\"></i>") : string.Empty);
+
+    List<string> DaysOf(OrdinacijaWEB.Models.Doctor d) =>
+        (d.WorkDays ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).ToList();
+
+    bool WorksToday(OrdinacijaWEB.Models.Doctor d) => d.IsActive && DaysOf(d).Contains(todayNum.ToString());
 }
 
 <div class="page-head">
@@ -18,45 +26,50 @@
     </div>
     @if (isAdmin)
     {
-        <div class="d-flex gap-2">
-            <a asp-action="Deleted" class="btn btn-outline-secondary">Deleted doctors</a>
+        <div class="d-flex flex-wrap gap-2">
+            <a asp-action="Deleted" class="btn btn-outline-secondary"><i class="bi bi-trash3 me-1"></i>Deleted doctors</a>
             <a asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>New doctor</a>
         </div>
     }
 </div>
 
-<form method="get" class="row g-2 mb-3">
+<form method="get" class="toolbar">
     <input type="hidden" name="sort" value="@sort" />
     <input type="hidden" name="desc" value="@isDesc.ToString().ToLowerInvariant()" />
-    <div class="col-md-6">
-        <div class="input-group">
-            <span class="input-group-text"><i class="bi bi-search"></i></span>
-            <input type="text" name="search" value="@search" class="form-control" placeholder="Search by name, specialty or phone" />
+    <div class="input-group toolbar-search">
+        <span class="input-group-text"><i class="bi bi-search"></i></span>
+        <input type="text" name="search" value="@search" class="form-control" placeholder="Search by name, specialty or phone" />
+    </div>
+    <select name="pageSize" class="form-select toolbar-size" onchange="this.form.submit()">
+        @foreach (var size in new[] { 10, 25, 50 })
+        {
+            <option value="@size" selected="@(Model.PageSize == size)">@size per page</option>
+        }
+    </select>
+    <button type="submit" class="btn btn-primary">Search</button>
+    <a asp-action="Index" class="btn btn-outline-secondary">Reset</a>
+
+    @if (isAdmin)
+    {
+        <div class="view-toggle">
+            <button type="button" class="active" data-view="table"><i class="bi bi-table"></i>Table</button>
+            <button type="button" data-view="cards"><i class="bi bi-grid-3x3-gap"></i>Cards</button>
         </div>
-    </div>
-    <div class="col-6 col-md-2">
-        <select name="pageSize" class="form-select" onchange="this.form.submit()">
-            @foreach (var size in new[] { 10, 25, 50 })
-            {
-                <option value="@size" selected="@(Model.PageSize == size)">@size per page</option>
-            }
-        </select>
-    </div>
-    <div class="col-auto">
-        <button type="submit" class="btn btn-primary">Search</button>
-        <a asp-action="Index" class="btn btn-outline-secondary">Reset</a>
-    </div>
+    }
 </form>
 
-<div class="card">
+<div id="docTable" class="tbl-card">
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
+        <table class="table table-hover table-modern align-middle">
             <thead>
                 <tr>
-                    <th class="ps-4"><a href="@SortUrl("name")" class="text-decoration-none text-reset">Name@Mark("name")</a></th>
-                    <th><a href="@SortUrl("specialty")" class="text-decoration-none text-reset">Specialty@Mark("specialty")</a></th>
-                    <th><a href="@SortUrl("phone")" class="text-decoration-none text-reset">Phone@Mark("phone")</a></th>
-                    <th class="text-end pe-4">Actions</th>
+                    <th><a href="@SortUrl("name")">Doctor&nbsp;@Arrow("name")</a></th>
+                    <th><a href="@SortUrl("specialty")">Specialty&nbsp;@Arrow("specialty")</a></th>
+                    <th><a href="@SortUrl("phone")">Phone&nbsp;@Arrow("phone")</a></th>
+                    <th>Hours</th>
+                    <th>Days</th>
+                    <th>Today</th>
+                    <th>Actions</th>
                 </tr>
             </thead>
             <tbody>
@@ -64,19 +77,39 @@
                 {
                     @foreach (var item in Model.Items)
                     {
+                        var days = DaysOf(item);
+                        bool worksToday = WorksToday(item);
+
                         <tr>
-                            <td class="ps-4 fw-semibold">Dr. @item.FullName</td>
-                            <td>@item.Specialty</td>
-                            <td>@(string.IsNullOrEmpty(item.Phone) ? "-" : item.Phone)</td>
-                            <td class="text-end pe-4">
-                                <div class="d-inline-flex flex-wrap justify-content-end gap-2">
-                                    <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary">Details</a>
+                            <td>
+                                <div class="person">
+                                    <div class="pat-avatar" translate="no">@EmbgHelper.Initials(item.FullName)</div>
+                                    <a asp-action="Details" asp-route-id="@item.Id" class="pat-name">Dr. @item.FullName</a>
+                                </div>
+                            </td>
+                            <td><span class="doc-spec">@item.Specialty</span></td>
+                            <td translate="no" class="text-nowrap">@(string.IsNullOrEmpty(item.Phone) ? "-" : item.Phone)</td>
+                            <td translate="no" class="text-nowrap">@item.WorkStartTime.ToString(@"hh\:mm") - @item.WorkEndTime.ToString(@"hh\:mm")</td>
+                            <td>
+                                <div class="dow" translate="no">
+                                    @for (int i = 1; i <= 7; i++)
+                                    {
+                                        <span class="@(days.Contains(i.ToString()) ? "on" : "")">@dayLetters[i - 1]</span>
+                                    }
+                                </div>
+                            </td>
+                            <td>
+                                <span class="state-pill @(worksToday ? "on" : "off")"><i class="bi bi-circle-fill"></i>@(worksToday ? "Working today" : "Not working today")</span>
+                            </td>
+                            <td>
+                                <div class="row-actions">
+                                    <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary"><i class="bi bi-eye me-1"></i>Details</a>
                                     @if (isAdmin)
                                     {
-                                        <a asp-controller="WorkingHours" asp-action="Index" asp-route-doctorId="@item.Id" class="btn btn-sm btn-outline-primary"><i class="bi bi-clock me-1"></i>Schedule</a>
-                                        <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary">Edit</a>
+                                        <a asp-controller="WorkingHours" asp-action="Index" asp-route-doctorId="@item.Id" class="btn btn-sm btn-outline-secondary" title="Working hours"><i class="bi bi-clock"></i></a>
+                                        <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary" title="Edit"><i class="bi bi-pencil"></i></a>
                                         <form asp-action="Delete" asp-route-id="@item.Id" method="post" onsubmit="return confirm('Delete this doctor?');">
-                                            <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash3"></i></button>
                                         </form>
                                     }
                                 </div>
@@ -86,11 +119,90 @@
                 }
                 else
                 {
-                    <tr><td colspan="4"><div class="empty-state"><i class="bi bi-person-badge"></i>No doctors found.</div></td></tr>
+                    <tr><td colspan="7"><div class="empty-state"><i class="bi bi-person-badge"></i>No doctors found.</div></td></tr>
                 }
             </tbody>
         </table>
     </div>
 </div>
 
+@if (isAdmin)
+{
+    <div id="docCards" class="row g-3 d-none">
+        @foreach (var item in Model.Items)
+        {
+            var days = DaysOf(item);
+            bool worksToday = WorksToday(item);
+
+            <div class="col-md-6 col-xl-4">
+                <div class="doc-card">
+                    <div class="doc-top">
+                        <div class="doc-avatar" translate="no">@EmbgHelper.Initials(item.FullName)</div>
+                        <div class="doc-id">
+                            <a asp-action="Details" asp-route-id="@item.Id" class="doc-name">Dr. @item.FullName</a>
+                            <span class="doc-spec">@item.Specialty</span>
+                        </div>
+                    </div>
+
+                    <span class="state-pill @(worksToday ? "on" : "off")"><i class="bi bi-circle-fill"></i>@(worksToday ? "Working today" : "Not working today")</span>
+
+                    <div class="doc-info">
+                        <div><i class="bi bi-telephone"></i><span translate="no">@(string.IsNullOrEmpty(item.Phone) ? "-" : item.Phone)</span></div>
+                        <div><i class="bi bi-clock"></i><span translate="no">@item.WorkStartTime.ToString(@"hh\:mm") - @item.WorkEndTime.ToString(@"hh\:mm")</span></div>
+                    </div>
+
+                    <div class="dow" translate="no">
+                        @for (int i = 1; i <= 7; i++)
+                        {
+                            <span class="@(days.Contains(i.ToString()) ? "on" : "")">@dayLetters[i - 1]</span>
+                        }
+                    </div>
+
+                    <div class="doc-actions">
+                        <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary"><i class="bi bi-eye me-1"></i>Details</a>
+                        <a asp-controller="WorkingHours" asp-action="Index" asp-route-doctorId="@item.Id" class="btn btn-sm btn-outline-secondary" title="Working hours"><i class="bi bi-clock"></i></a>
+                        <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary" title="Edit"><i class="bi bi-pencil"></i></a>
+                        <form asp-action="Delete" asp-route-id="@item.Id" method="post" onsubmit="return confirm('Delete this doctor?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash3"></i></button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
 <partial name="_Pager" model="(Model.PageNumber, Model.TotalPages, Model.TotalCount, Model.PageSize)" />
+
+@section Scripts {
+    <script>
+        (function () {
+            var table = document.getElementById('docTable');
+            var cards = document.getElementById('docCards');
+            var buttons = document.querySelectorAll('.view-toggle button');
+            var key = 'ord-doctors-view';
+
+            if (!cards || !buttons.length) { return; }
+
+            function apply(view) {
+                table.classList.toggle('d-none', view === 'cards');
+                cards.classList.toggle('d-none', view !== 'cards');
+                buttons.forEach(function (b) {
+                    b.classList.toggle('active', b.getAttribute('data-view') === view);
+                });
+            }
+
+            var saved = 'table';
+            try { saved = localStorage.getItem(key) || 'table'; } catch (e) { }
+            apply(saved);
+
+            buttons.forEach(function (b) {
+                b.addEventListener('click', function () {
+                    var view = b.getAttribute('data-view');
+                    try { localStorage.setItem(key, view); } catch (e) { }
+                    apply(view);
+                });
+            });
+        })();
+    </script>
+}

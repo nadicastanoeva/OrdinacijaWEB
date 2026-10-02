@@ -11,12 +11,12 @@ else
 {
     foreach (var n in Model)
     {
-        <a href="/Notifications" class="dropdown-item-notification d-flex align-items-start border-start border-3 @n.BorderClass @(n.IsRead ? "" : "bg-light") px-3 py-2 text-decoration-none text-dark">
+        <a href="@n.OpenUrl" class="dropdown-item-notification d-flex align-items-start border-start border-3 @n.BorderClass @(n.IsRead ? "" : "bg-light") px-3 py-2 text-decoration-none text-dark">
             <i class="bi @n.IconClass @n.ColorClass me-2 mt-1"></i>
             <div class="flex-grow-1">
                 <div class="fw-semibold small">@n.Title</div>
                 <div class="text-secondary small text-truncate" style="max-width: 260px;">@n.Message</div>
-                <div class="text-muted" style="font-size: 0.72rem;">@n.CreatedAt.ToString("dd.MM HH:mm")</div>
+                <div class="text-muted" style="font-size: 0.72rem;" translate="no">@n.CreatedAt.ToString("dd.MM HH:mm")</div>
             </div>
             @if (!n.IsRead)
             {

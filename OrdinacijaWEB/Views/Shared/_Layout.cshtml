@@ -73,9 +73,6 @@
 
                         @if (isStaff)
                         {
-                            <a class="sb-link @Active("Schedule")" asp-controller="Schedule" asp-action="Day">
-                                <i class="bi bi-calendar-week"></i><span>@L["Nav.Schedule"]</span>
-                            </a>
                             <a class="sb-link @Active("WorkingHours")" asp-controller="WorkingHours" asp-action="Index">
                                 <i class="bi bi-alarm"></i><span>@L["Nav.WorkingHours"]</span>
                             </a>
@@ -258,5 +255,6 @@
         <partial name="_GoogleTranslate" />
     }
     @await RenderSectionAsync("Scripts", required: false)
+    <script src="~/js/export-i18n.js" asp-append-version="true"></script>
 </body>
 </html>

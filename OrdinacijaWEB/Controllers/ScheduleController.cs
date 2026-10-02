@@ -6,7 +6,7 @@ using OrdinacijaWEB.Utils;
 
 namespace OrdinacijaWEB.Controllers
 {
-    [Authorize(Roles = "Doctor,Administrator")]
+    [Authorize(Roles = "Doctor")]
     public class ScheduleController : Controller
     {
         private static readonly TimeSpan SlotLength = TimeSpan.FromMinutes(30);

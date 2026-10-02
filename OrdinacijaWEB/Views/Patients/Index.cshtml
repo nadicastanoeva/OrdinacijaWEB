@@ -1,92 +1,107 @@
 ﻿@model OrdinacijaWEB.Models.PagedResult<OrdinacijaWEB.Models.Patient>
+@using OrdinacijaWEB.Helpers
 
 @{
     ViewData["Title"] = "Patients";
     string search = ViewBag.Search as string ?? string.Empty;
     string sort = ViewBag.Sort as string ?? "name";
     bool isDesc = (bool)(ViewBag.Desc ?? false);
+    bool isAdmin = User.IsInRole("Administrator");
 
     string SortUrl(string column) => Url.Action("Index", new { search, sort = column, desc = sort == column && !isDesc, page = 1, pageSize = Model.PageSize })!;
-    Microsoft.AspNetCore.Html.HtmlString Mark(string column) => new(sort == column ? (isDesc ? " <i class=\"bi bi-caret-down-fill small\"></i>" : " <i class=\"bi bi-caret-up-fill small\"></i>") : string.Empty);
+    Microsoft.AspNetCore.Html.HtmlString Arrow(string column) => new(sort == column ? (isDesc ? " <i class=\"bi bi-arrow-down-short\"></i>" : " <i class=\"bi bi-arrow-up-short\"></i>") : string.Empty);
 }
 
-<div class="container-fluid py-3">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2 class="h4 mb-0">Patients</h2>
-        @if (User.IsInRole("Administrator"))
-        {
-            <div class="d-flex gap-2">
-                <a asp-action="Deleted" class="btn btn-outline-secondary">Deleted Patients</a>
-                <a asp-controller="MedicalRecord" asp-action="Deleted" class="btn btn-outline-secondary">Deleted Medical Records</a>
-                <a asp-action="Create" class="btn btn-primary">New Patient</a>
-            </div>
-        }
+<div class="page-head">
+    <div>
+        <h1>Patients</h1>
+        <p>@Model.TotalCount registered patients.</p>
     </div>
-
-    <form method="get" class="row g-2 mb-3">
-        <input type="hidden" name="sort" value="@sort" />
-        <input type="hidden" name="desc" value="@isDesc.ToString().ToLowerInvariant()" />
-        <div class="col-md-6">
-            <input type="text" name="search" value="@search" class="form-control" placeholder="Search by name, EMBG, phone or email" />
+    @if (isAdmin)
+    {
+        <div class="d-flex flex-wrap gap-2">
+            <a asp-action="Deleted" class="btn btn-outline-secondary"><i class="bi bi-trash3 me-1"></i>Deleted patients</a>
+            <a asp-controller="MedicalRecord" asp-action="Deleted" class="btn btn-outline-secondary"><i class="bi bi-clipboard2-pulse me-1"></i>Deleted records</a>
+            <a asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>New patient</a>
         </div>
-        <div class="col-md-2">
-            <select name="pageSize" class="form-select" onchange="this.form.submit()">
-                @foreach (var size in new[] { 10, 25, 50 })
+    }
+</div>
+
+<form method="get" class="toolbar">
+    <input type="hidden" name="sort" value="@sort" />
+    <input type="hidden" name="desc" value="@isDesc.ToString().ToLowerInvariant()" />
+    <div class="input-group toolbar-search">
+        <span class="input-group-text"><i class="bi bi-search"></i></span>
+        <input type="text" name="search" value="@search" class="form-control" placeholder="Search by name, EMBG, phone or email" />
+    </div>
+    <select name="pageSize" class="form-select toolbar-size" onchange="this.form.submit()">
+        @foreach (var size in new[] { 10, 25, 50 })
+        {
+            <option value="@size" selected="@(Model.PageSize == size)">@size per page</option>
+        }
+    </select>
+    <button type="submit" class="btn btn-primary">Search</button>
+    <a asp-action="Index" class="btn btn-outline-secondary">Reset</a>
+</form>
+
+<div class="tbl-card">
+    <div class="table-responsive">
+        <table class="table table-hover table-modern align-middle">
+            <thead>
+                <tr>
+                    <th><a href="@SortUrl("name")">Patient&nbsp;@Arrow("name")</a></th>
+                    <th><a href="@SortUrl("embg")">EMBG&nbsp;@Arrow("embg")</a></th>
+                    <th><a href="@SortUrl("phone")">Phone&nbsp;@Arrow("phone")</a></th>
+                    <th><a href="@SortUrl("email")">Email&nbsp;@Arrow("email")</a></th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Items.Any())
                 {
-                    <option value="@size" selected="@(Model.PageSize == size)">@size per page</option>
-                }
-            </select>
-        </div>
-        <div class="col-auto">
-            <button type="submit" class="btn btn-primary">Search</button>
-            <a asp-action="Index" class="btn btn-outline-secondary">Reset</a>
-        </div>
-    </form>
-
-    <div class="card">
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th><a href="@SortUrl("name")" class="text-decoration-none text-dark">Full Name&nbsp;@Mark("name")</a></th>
-                        <th><a href="@SortUrl("embg")" class="text-decoration-none text-dark">EMBG&nbsp;@Mark("embg")</a></th>
-                        <th><a href="@SortUrl("phone")" class="text-decoration-none text-dark">Phone&nbsp;@Mark("phone")</a></th>
-                        <th><a href="@SortUrl("email")" class="text-decoration-none text-dark">Email&nbsp;@Mark("email")</a></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @if (Model.Items.Any())
+                    @foreach (var item in Model.Items)
                     {
-                        @foreach (var item in Model.Items)
-                        {
-                            <tr>
-                                <td>@item.FullName</td>
-                                <td>@item.EMBG</td>
-                                <td>@(string.IsNullOrEmpty(item.Phone) ? "-" : item.Phone)</td>
-                                <td>@(string.IsNullOrEmpty(item.Email) ? "-" : item.Email)</td>
-                                <td class="text-end">
-                                    <div class="btn-group btn-group-sm">
-                                        <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-outline-secondary">Details</a>
-                                        @if (User.IsInRole("Administrator"))
+                        int? age = EmbgHelper.Age(item.EMBG);
+                        string? gender = EmbgHelper.Gender(item.EMBG);
+
+                        <tr>
+                            <td>
+                                <div class="person">
+                                    <div class="pat-avatar @(gender == "Female" ? "f" : "")" translate="no">@EmbgHelper.Initials(item.FullName)</div>
+                                    <div class="person-text">
+                                        <a asp-action="Details" asp-route-id="@item.Id" class="pat-name">@item.FullName</a>
+                                        @if (age != null)
                                         {
-                                            <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-outline-secondary">Edit</a>
-                                            <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('Delete this patient?');">
-                                                <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
-                                            </form>
+                                            <span class="pat-sub"><i class="bi @(gender == "Female" ? "bi-gender-female" : "bi-gender-male")"></i> @age years</span>
                                         }
                                     </div>
-                                </td>
-                            </tr>
-                        }
+                                </div>
+                            </td>
+                            <td translate="no">@item.EMBG</td>
+                            <td translate="no" class="text-nowrap">@(string.IsNullOrEmpty(item.Phone) ? "-" : item.Phone)</td>
+                            <td translate="no">@(string.IsNullOrEmpty(item.Email) ? "-" : item.Email)</td>
+                            <td>
+                                <div class="row-actions">
+                                    <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary"><i class="bi bi-eye me-1"></i>Details</a>
+                                    @if (isAdmin)
+                                    {
+                                        <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary" title="Edit"><i class="bi bi-pencil"></i></a>
+                                        <form asp-action="Delete" asp-route-id="@item.Id" method="post" onsubmit="return confirm('Delete this patient?');">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash3"></i></button>
+                                        </form>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
                     }
-                    else
-                    {
-                        <tr><td colspan="5" class="text-center text-muted py-4">No patients found.</td></tr>
-                    }
-                </tbody>
-            </table>
-        </div>
+                }
+                else
+                {
+                    <tr><td colspan="5"><div class="empty-state"><i class="bi bi-people"></i>No patients found.</div></td></tr>
+                }
+            </tbody>
+        </table>
     </div>
-
-    <partial name="_Pager" model="(Model.PageNumber, Model.TotalPages, Model.TotalCount, Model.PageSize)" />
 </div>
+
+<partial name="_Pager" model="(Model.PageNumber, Model.TotalPages, Model.TotalCount, Model.PageSize)" />

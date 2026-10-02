@@ -28,7 +28,6 @@ namespace OrdinacijaWEB.Controllers
             return (userId, patientId, doctorId, role);
         }
 
-        // GET /Notifications
         public async Task<IActionResult> Index(string? typeFilter, string? readFilter)
         {
             var (userId, patientId, doctorId, role) = GetCurrentIdentity();
@@ -61,7 +60,19 @@ namespace OrdinacijaWEB.Controllers
             return View(notifications);
         }
 
-        // GET /Notifications/Recent  (за dropdown)
+        [HttpGet]
+        public async Task<IActionResult> Open(int id, string? to)
+        {
+            await _notificationRepository.MarkAsReadAsync(id);
+
+            if (!string.IsNullOrEmpty(to) && Url.IsLocalUrl(to))
+            {
+                return LocalRedirect(to);
+            }
+
+            return RedirectToAction(nameof(Index));
+        }
+
         [HttpGet]
         public async Task<IActionResult> Recent()
         {
@@ -79,7 +90,6 @@ namespace OrdinacijaWEB.Controllers
             return PartialView("_NotificationsDropdownList", recent);
         }
 
-        // GET /Notifications/UnreadCount  (за AJAX polling)
         [HttpGet]
         public async Task<IActionResult> UnreadCount()
         {

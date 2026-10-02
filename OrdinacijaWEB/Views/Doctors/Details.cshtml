@@ -1,68 +1,82 @@
 ﻿@model OrdinacijaWEB.Models.Doctor
+@using OrdinacijaWEB.Helpers
 
 @{
     ViewData["Title"] = "Doctor Details";
-    string[] dayNames = { "", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
-    var workDaysText = string.Join(", ", (Model.WorkDays ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)
-        .Select(d => int.TryParse(d, out int n) && n >= 1 && n <= 7 ? dayNames[n] : d));
+    string[] dayNames = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
+    var days = (Model.WorkDays ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries).Select(d => d.Trim()).ToList();
+    int todayNum = DateTime.Today.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)DateTime.Today.DayOfWeek;
+    bool worksToday = Model.IsActive && days.Contains(todayNum.ToString());
+    bool isAdmin = User.IsInRole("Administrator");
 }
 
-<div class="container-fluid py-3">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-            <h2 class="h3 fw-bold text-primary mb-1">
-                <i class="bi bi-person-badge-fill me-2"></i>Doctor Details
-            </h2>
-            <p class="text-muted small mb-0">Full profile overview</p>
-        </div>
-        <div class="d-flex gap-2">
-            @if (User.IsInRole("Administrator"))
+<div class="pro-hero">
+    <div class="pro-avatar" translate="no">@EmbgHelper.Initials(Model.FullName)</div>
+    <div class="pro-main">
+        <h1>Dr. @Model.FullName</h1>
+        <div class="pro-tags">
+            <span class="pro-tag"><i class="bi bi-heart-pulse me-1"></i>@Model.Specialty</span>
+            @if (Model.IsActive)
             {
-                <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-warning fw-semibold">
-                    <i class="bi bi-pencil me-1"></i> Edit
-                </a>
+                <span class="pro-tag ok"><i class="bi bi-check-circle me-1"></i>Active</span>
             }
-            <a asp-action="Index" class="btn btn-outline-secondary fw-semibold">
-                <i class="bi bi-arrow-left me-1"></i> Back to List
-            </a>
+            else
+            {
+                <span class="pro-tag off"><i class="bi bi-slash-circle me-1"></i>Inactive</span>
+            }
+            <span class="pro-tag @(worksToday ? "ok" : "off")"><i class="bi bi-circle-fill me-1 small"></i>@(worksToday ? "Working today" : "Not working today")</span>
         </div>
     </div>
+    <div class="pro-actions">
+        @if (isAdmin)
+        {
+            <a asp-controller="WorkingHours" asp-action="Index" asp-route-doctorId="@Model.Id" class="btn btn-light"><i class="bi bi-clock me-1"></i>Working hours</a>
+            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-light"><i class="bi bi-pencil me-1"></i>Edit</a>
+        }
+        <a asp-action="Index" class="btn btn-outline-light"><i class="bi bi-arrow-left me-1"></i>Back to list</a>
+    </div>
+</div>
 
-    <div class="row">
-        <div class="col-lg-7">
-            <div class="card border-0 shadow-sm rounded-3">
-                <div class="card-body p-4">
-                    <div class="d-flex align-items-center mb-4">
-                        <div class="bg-primary bg-opacity-10 text-primary fw-bold rounded-circle d-flex align-items-center justify-content-center me-3"
-                             style="width:56px;height:56px;font-size:1.4rem;">
-                            @(string.IsNullOrEmpty(Model.FullName) ? "D" : Model.FullName.Substring(0, 1))
-                        </div>
-                        <div>
-                            <h4 class="fw-bold mb-0">Dr. @Model.FullName</h4>
-                            <span class="badge bg-info text-dark bg-opacity-10 border border-info mt-1">@Model.Specialty</span>
-                            @if (Model.IsActive)
-                            {
-                                <span class="badge bg-success ms-1">Active</span>
-                            }
-                            else
-                            {
-                                <span class="badge bg-secondary ms-1">Inactive</span>
-                            }
-                        </div>
-                    </div>
-
-                    <dl class="row mb-0">
-                        <dt class="col-sm-4 text-muted small text-uppercase">Phone</dt>
-                        <dd class="col-sm-8">@(Model.Phone ?? "-")</dd>
-
-                        <dt class="col-sm-4 text-muted small text-uppercase">Working Hours</dt>
-                        <dd class="col-sm-8">@Model.WorkStartTime.ToString(@"hh\:mm") - @Model.WorkEndTime.ToString(@"hh\:mm")</dd>
-
-                        <dt class="col-sm-4 text-muted small text-uppercase">Working Days</dt>
-                        <dd class="col-sm-8">@workDaysText</dd>
-                    </dl>
-                </div>
+<div class="row g-3">
+    <div class="col-md-4">
+        <div class="stat-box">
+            <i class="bi bi-telephone"></i>
+            <div>
+                <small>Phone</small>
+                <strong translate="no">@(string.IsNullOrEmpty(Model.Phone) ? "-" : Model.Phone)</strong>
             </div>
         </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-box">
+            <i class="bi bi-clock"></i>
+            <div>
+                <small>Working hours</small>
+                <strong translate="no">@Model.WorkStartTime.ToString(@"hh\:mm") - @Model.WorkEndTime.ToString(@"hh\:mm")</strong>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-box">
+            <i class="bi bi-heart-pulse"></i>
+            <div>
+                <small>Specialty</small>
+                <strong>@Model.Specialty</strong>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="panel mt-3">
+    <div class="panel-head"><h2>Working days</h2></div>
+    <div class="week-row" translate="no">
+        @for (int i = 1; i <= 7; i++)
+        {
+            bool on = days.Contains(i.ToString());
+            <div class="week-day @(on ? "on" : "") @(i == todayNum ? "today" : "")">
+                <span>@dayNames[i - 1]</span>
+                <i class="bi @(on ? "bi-check-lg" : "bi-dash")"></i>
+            </div>
+        }
     </div>
 </div>
