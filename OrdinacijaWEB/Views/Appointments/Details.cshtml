@@ -5,6 +5,9 @@
 @{
     ViewData["Title"] = "Appointment Details";
     bool isStaff = User.IsInRole("Administrator") || User.IsInRole("Doctor");
+    bool canPatientModify = User.IsInRole("Patient")
+        && Model.Status == "Scheduled"
+        && Model.AppointmentDate.Date + Model.AppointmentTime >= DateTime.Now;
 
     string stClass = Model.Status switch
     {
@@ -45,7 +48,18 @@
         {
             <span class="pro-tag ok"><i class="bi bi-check2"></i>Reviewed</span>
         }
-        <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-light"><i class="bi bi-pencil me-1"></i>Edit</a>
+        @if (isStaff)
+        {
+            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-light"><i class="bi bi-pencil me-1"></i>Edit</a>
+        }
+        else if (canPatientModify)
+        {
+            <a asp-controller="MyAppointments" asp-action="Reschedule" asp-route-id="@Model.Id" class="btn btn-light"><i class="bi bi-calendar2-week me-1"></i>Reschedule</a>
+            <form asp-controller="MyAppointments" asp-action="Cancel" asp-route-id="@Model.Id" method="post" class="d-inline"
+                  data-confirm="Are you sure you want to cancel this appointment?" data-confirm-type="delete">
+                <button type="submit" class="btn btn-outline-light"><i class="bi bi-x-circle me-1"></i>Cancel appointment</button>
+            </form>
+        }
         <a asp-action="Index" class="btn btn-outline-light"><i class="bi bi-arrow-left me-1"></i>Back to list</a>
     </div>
 </div>
@@ -84,6 +98,41 @@
     </div>
 </div>
 
+@if (isStaff && Model.PatientId > 0)
+{
+    <div class="panel mb-3">
+        <div class="panel-head d-flex justify-content-between align-items-center">
+            <h2>Patient information</h2>
+            <a asp-controller="Patients" asp-action="Details" asp-route-id="@Model.PatientId" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-person-lines-fill me-1"></i>Full profile &amp; medical records
+            </a>
+        </div>
+        <div id="patientInfoError" class="text-muted d-none">Patient details could not be loaded.</div>
+        <div class="row g-3" id="patientInfoGrid">
+            <div class="col-md-6 col-xl-3">
+                <div class="stat-box"><i class="bi bi-card-text"></i>
+                    <div><small>EMBG</small><strong id="pdEmbg" translate="no">...</strong></div></div>
+            </div>
+            <div class="col-md-6 col-xl-3">
+                <div class="stat-box"><i class="bi bi-person"></i>
+                    <div><small>Age / Gender</small><strong id="pdAgeGender" translate="no">...</strong></div></div>
+            </div>
+            <div class="col-md-6 col-xl-3">
+                <div class="stat-box"><i class="bi bi-telephone"></i>
+                    <div><small>Phone</small><strong id="pdPhone" translate="no">...</strong></div></div>
+            </div>
+            <div class="col-md-6 col-xl-3">
+                <div class="stat-box"><i class="bi bi-envelope"></i>
+                    <div><small>Email</small><strong id="pdEmail" translate="no" style="word-break:break-all">...</strong></div></div>
+            </div>
+            <div class="col-12">
+                <div class="stat-box"><i class="bi bi-person-badge"></i>
+                    <div><small>Patient account</small><strong id="pdAccount" translate="no">...</strong></div></div>
+            </div>
+        </div>
+    </div>
+}
+
 <div class="panel">
     <div class="panel-head"><h2>Notes</h2></div>
     @if (string.IsNullOrWhiteSpace(Model.Notes))
@@ -95,3 +144,29 @@
         <p class="notes-box">@Model.Notes</p>
     }
 </div>
+
+@section Scripts {
+    @if (isStaff && Model.PatientId > 0)
+    {
+        <script>
+            $(function () {
+                $.getJSON('/PatientInfo/Get/@Model.PatientId')
+                    .done(function (d) {
+                        var ageGender = [];
+                        if (d.age !== null && d.age !== undefined) ageGender.push(d.age + ' years');
+                        if (d.gender) ageGender.push(d.gender);
+
+                        $('#pdEmbg').text(d.embg || '-');
+                        $('#pdAgeGender').text(ageGender.length ? ageGender.join(', ') : '-');
+                        $('#pdPhone').text(d.phone || '-');
+                        $('#pdEmail').text(d.email || '-');
+                        $('#pdAccount').text(d.hasAccount ? d.username : 'No account (not registered online)');
+                    })
+                    .fail(function () {
+                        $('#patientInfoGrid').addClass('d-none');
+                        $('#patientInfoError').removeClass('d-none');
+                    });
+            });
+        </script>
+    }
+}

@@ -4,77 +4,64 @@
     ViewData["Title"] = "New Medical Record";
 }
 
-<div class="container py-4" style="max-width: 800px;">
-    <div class="d-flex align-items-center justify-content-between mb-4">
-        <div>
-            <h2 class="h3 fw-bold text-primary mb-1">
-                <i class="bi bi-file-earmark-medical-fill me-2"></i>Medical Examination Record
-            </h2>
-            <p class="text-muted small mb-0">Enter diagnosis, anamnesis, and prescribed therapy for the patient</p>
-        </div>
-        <a asp-controller="Appointments" asp-action="Index" class="btn btn-outline-secondary btn-sm">
-            <i class="bi bi-arrow-left me-1"></i> Back to Appointments
-        </a>
+@section Styles {
+    <link rel="stylesheet" href="~/css/forms.css" asp-append-version="true" />
+}
+
+<div class="pro-hero">
+    <div class="pro-date" translate="no">
+        <strong>@DateTime.Now.ToString("dd")</strong>
+        <span>@DateTime.Now.ToString("MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)</span>
     </div>
-    
-    <div class="card border-0 shadow-sm rounded-3">
-        <div class="card-body p-4">
-            <form asp-action="Create" method="post">
-                <input type="hidden" asp-for="AppointmentId" />
-                <input type="hidden" asp-for="PatientId" />
-                <input type="hidden" asp-for="DoctorId" />
-
-                <!-- Patient & Doctor Info Summary Header -->
-                <div class="alert alert-light border d-flex justify-content-between align-items-center mb-4 rounded-3">
-                    <div>
-                        <span class="text-muted small d-block">Patient</span>
-                        <strong class="fs-6 text-dark">@ViewBag.PatientName</strong>
-                    </div>
-                    <div>
-                        <span class="text-muted small d-block">Doctor</span>
-                        <strong class="fs-6 text-dark">Dr. @ViewBag.DoctorName</strong>
-                    </div>
-                    <div>
-                        <span class="text-muted small d-block">Date</span>
-                        <span class="badge bg-primary">@DateTime.Now.ToString("yyyy-MM-dd")</span>
-                    </div>
-                </div>
-
-                <!-- Anamnesis / Symptoms -->
-                <div class="mb-3">
-                    <label asp-for="Anamnesis" class="form-label fw-bold text-secondary">
-                        <i class="bi bi-journal-text me-1"></i> Anamnesis / Symptoms
-                    </label>
-                    <textarea asp-for="Anamnesis" class="form-control" rows="3" placeholder="Describe patient complaints, history, and current symptoms..."></textarea>
-                    <span asp-validation-for="Anamnesis" class="text-danger small"></span>
-                </div>
-
-                <!-- Diagnosis -->
-                <div class="mb-3">
-                    <label asp-for="Diagnosis" class="form-label fw-bold text-secondary">
-                        <i class="bi bi-activity me-1"></i> Diagnosis
-                    </label>
-                    <input asp-for="Diagnosis" class="form-control" placeholder="Primary diagnosis code or medical description..." />
-                    <span asp-validation-for="Diagnosis" class="text-danger small"></span>
-                </div>
-
-                <!-- Therapy / Prescriptions -->
-                <div class="mb-4">
-                    <label asp-for="Therapy" class="form-label fw-bold text-secondary">
-                        <i class="bi bi-capsule me-1"></i> Therapy & Prescribed Medications
-                    </label>
-                    <textarea asp-for="Therapy" class="form-control" rows="3" placeholder="List medications, dosages, and follow-up instructions..."></textarea>
-                    <span asp-validation-for="Therapy" class="text-danger small"></span>
-                </div>
-
-                <!-- Action Buttons -->
-                <div class="d-flex justify-content-end gap-2">
-                    <a asp-controller="Appointments" asp-action="Index" class="btn btn-light border px-4 fw-semibold">Cancel</a>
-                    <button type="submit" class="btn btn-success px-4 fw-semibold shadow-sm">
-                        <i class="bi bi-check-lg me-1"></i> Save Medical Record
-                    </button>
-                </div>
-            </form>
+    <div class="pro-main">
+        <h1>Medical examination record</h1>
+        <div class="pro-tags">
+            <span class="pro-tag"><i class="bi bi-person"></i>@ViewBag.PatientName</span>
+            <span class="pro-tag"><i class="bi bi-person-badge"></i>Dr. @ViewBag.DoctorName</span>
         </div>
     </div>
+    <div class="pro-actions">
+        <a asp-controller="Appointments" asp-action="Index" class="btn btn-outline-light"><i class="bi bi-arrow-left me-1"></i>Back to appointments</a>
+    </div>
+</div>
+
+<div class="form-wrap">
+    <form asp-action="Create" method="post">
+        <input type="hidden" asp-for="AppointmentId" />
+        <input type="hidden" asp-for="PatientId" />
+        <input type="hidden" asp-for="DoctorId" />
+
+        <div class="form-panel">
+            <div class="form-panel-head">
+                <span class="fp-icon"><i class="bi bi-file-earmark-medical"></i></span>
+                <div>
+                    <h2>Examination details</h2>
+                    <small>Enter anamnesis, diagnosis and prescribed therapy. Saving completes the appointment.</small>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Anamnesis" class="form-label"><i class="bi bi-journal-text me-1"></i>Anamnesis / Symptoms</label>
+                <textarea asp-for="Anamnesis" class="form-control" rows="3" placeholder="Describe patient complaints, history, and current symptoms..."></textarea>
+                <span asp-validation-for="Anamnesis" class="text-danger small"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Diagnosis" class="form-label"><i class="bi bi-activity me-1"></i>Diagnosis</label>
+                <input asp-for="Diagnosis" class="form-control" placeholder="Primary diagnosis code or medical description..." />
+                <span asp-validation-for="Diagnosis" class="text-danger small"></span>
+            </div>
+
+            <div class="mb-0">
+                <label asp-for="Therapy" class="form-label"><i class="bi bi-capsule me-1"></i>Therapy &amp; prescribed medications</label>
+                <textarea asp-for="Therapy" class="form-control" rows="3" placeholder="List medications, dosages, and follow-up instructions..."></textarea>
+                <span asp-validation-for="Therapy" class="text-danger small"></span>
+            </div>
+        </div>
+
+        <div class="form-actions mb-4">
+            <a asp-controller="Appointments" asp-action="Index" class="btn btn-outline-secondary px-4"><i class="bi bi-x-circle me-1"></i>Cancel</a>
+            <button type="submit" class="btn btn-primary px-4"><i class="bi bi-check-lg me-1"></i>Save Medical Record</button>
+        </div>
+    </form>
 </div>

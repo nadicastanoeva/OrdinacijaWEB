@@ -12,16 +12,19 @@ namespace OrdinacijaWEB.Controllers
     {
         private readonly IAppointmentRepository _repository;
         private readonly IDoctorWorkingHoursRepository _workingHoursRepository;
+        private readonly IMedicalRecordRepository _medicalRecordRepository;
 
         private readonly IReviewRepository _reviewRepository;
 
         public AppointmentsController(IAppointmentRepository repository,
             IDoctorWorkingHoursRepository workingHoursRepository,
-            IReviewRepository reviewRepository)
+            IReviewRepository reviewRepository,
+            IMedicalRecordRepository medicalRecordRepository)
         {
             _reviewRepository = reviewRepository;
             _repository = repository;
             _workingHoursRepository = workingHoursRepository;
+            _medicalRecordRepository = medicalRecordRepository;
         }
 
         public async Task<IActionResult> Index()
@@ -309,14 +312,15 @@ namespace OrdinacijaWEB.Controllers
             }
 
             appointment.Id = id;
-            await PopulateDropdownsAsync(appointment.PatientId, appointment.DoctorId);
-            return View(appointment);
+            var model = AppointmentEditViewModel.From(appointment);
+            await PopulateEditAsync(model);
+            return View(model);
         }
 
         [HttpPost]
         [Authorize(Roles = "Doctor,Administrator")]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, AppointmentViewModel model)
+        public async Task<IActionResult> Edit(int id, AppointmentEditViewModel model)
         {
             if (id <= 0)
             {
@@ -327,19 +331,11 @@ namespace OrdinacijaWEB.Controllers
 
             if (!ModelState.IsValid)
             {
-                await PopulateDropdownsAsync(model.PatientId, model.DoctorId);
+                await PopulateEditAsync(model);
                 return View(model);
             }
 
             model.AppointmentDate = model.AppointmentDate.Date;
-
-            if (model.AppointmentDate < DateTime.Today ||
-                (model.AppointmentDate == DateTime.Today && model.AppointmentTime < DateTime.Now.TimeOfDay))
-            {
-                ModelState.AddModelError(nameof(model.AppointmentDate), "Appointment cannot be scheduled in the past.");
-                await PopulateDropdownsAsync(model.PatientId, model.DoctorId);
-                return View(model);
-            }
 
             var original = await _repository.GetByIdAsync(id);
             bool timeUnchanged = original != null
@@ -347,13 +343,24 @@ namespace OrdinacijaWEB.Controllers
                 && original.AppointmentDate.Date == model.AppointmentDate.Date
                 && original.AppointmentTime == model.AppointmentTime;
 
+            bool isOpenStatus = model.Status == "Scheduled" || model.Status == "In Progress";
+
+            if (!timeUnchanged && isOpenStatus &&
+                (model.AppointmentDate < DateTime.Today ||
+                (model.AppointmentDate == DateTime.Today && model.AppointmentTime < DateTime.Now.TimeOfDay)))
+            {
+                ModelState.AddModelError(nameof(model.AppointmentDate), "Appointment cannot be scheduled in the past.");
+                await PopulateEditAsync(model);
+                return View(model);
+            }
+
             if (!timeUnchanged && model.Status != "Canceled")
             {
                 var hoursError = await ValidateWithinWorkingHoursAsync(model.DoctorId, model.AppointmentDate, model.AppointmentTime);
                 if (hoursError != null)
                 {
                     ModelState.AddModelError(nameof(model.AppointmentTime), hoursError);
-                    await PopulateDropdownsAsync(model.PatientId, model.DoctorId);
+                    await PopulateEditAsync(model);
                     return View(model);
                 }
             }
@@ -366,21 +373,115 @@ namespace OrdinacijaWEB.Controllers
                 if (occupiedTimes.Contains(requestedTime))
                 {
                     ModelState.AddModelError(nameof(model.AppointmentTime), "This doctor already has an appointment at this time.");
-                    await PopulateDropdownsAsync(model.PatientId, model.DoctorId);
+                    await PopulateEditAsync(model);
                     return View(model);
                 }
             }
 
-            bool success = await _repository.UpdateAsync(model);
-            if (success)
+            bool wantsFollowUp = model.Status == "Completed" && model.ScheduleFollowUp;
+            DateTime followUpDate = default;
+            TimeSpan followUpTime = default;
+
+            if (wantsFollowUp)
             {
-                return RedirectToAction(nameof(Index));
+                if (!model.FollowUpDate.HasValue || !model.FollowUpTime.HasValue)
+                {
+                    ModelState.AddModelError(nameof(model.FollowUpDate), "Choose a date and a free time slot for the follow-up appointment.");
+                    await PopulateEditAsync(model);
+                    return View(model);
+                }
+
+                followUpDate = model.FollowUpDate.Value.Date;
+                followUpTime = model.FollowUpTime.Value;
+
+                if (followUpDate < DateTime.Today ||
+                    (followUpDate == DateTime.Today && followUpTime < DateTime.Now.TimeOfDay))
+                {
+                    ModelState.AddModelError(nameof(model.FollowUpDate), "Follow-up appointment cannot be in the past.");
+                    await PopulateEditAsync(model);
+                    return View(model);
+                }
+
+                var followHoursError = await ValidateWithinWorkingHoursAsync(model.DoctorId, followUpDate, followUpTime);
+                if (followHoursError != null)
+                {
+                    ModelState.AddModelError(nameof(model.FollowUpDate), followHoursError);
+                    await PopulateEditAsync(model);
+                    return View(model);
+                }
+
+                var followOccupied = await _repository.GetOccupiedSlotsAsync(model.DoctorId, followUpDate) ?? new List<string>();
+                if (followOccupied.Contains(followUpTime.ToString(@"hh\:mm")))
+                {
+                    ModelState.AddModelError(nameof(model.FollowUpDate), "That follow-up time slot is already taken.");
+                    await PopulateEditAsync(model);
+                    return View(model);
+                }
             }
 
-            ModelState.AddModelError("", "Unable to update appointment. An API error occurred or time slot is taken.");
-            await PopulateDropdownsAsync(model.PatientId, model.DoctorId);
+            bool success = await _repository.UpdateAsync((AppointmentViewModel)model);
+            if (!success)
+            {
+                ModelState.AddModelError("", "Unable to update appointment. An API error occurred or time slot is taken.");
+                await PopulateEditAsync(model);
+                return View(model);
+            }
 
-            return View(model);
+            var messages = new List<string> { "Appointment updated." };
+            var warnings = new List<string>();
+
+            if (model.Status == "Completed")
+            {
+                bool hasRecordText = !string.IsNullOrWhiteSpace(model.Anamnesis)
+                    || !string.IsNullOrWhiteSpace(model.Diagnosis)
+                    || !string.IsNullOrWhiteSpace(model.Therapy);
+
+                if (hasRecordText)
+                {
+                    var existing = await _medicalRecordRepository.GetByAppointmentIdAsync(id);
+                    if (existing == null)
+                    {
+                        bool saved = await _medicalRecordRepository.AddAsync(new MedicalRecordViewModel
+                        {
+                            AppointmentId = id,
+                            PatientId = model.PatientId,
+                            DoctorId = model.DoctorId,
+                            Anamnesis = model.Anamnesis?.Trim() ?? string.Empty,
+                            Diagnosis = model.Diagnosis?.Trim() ?? string.Empty,
+                            Therapy = model.Therapy?.Trim() ?? string.Empty
+                        });
+
+                        if (saved) messages.Add("Examination record saved.");
+                        else warnings.Add("The examination record could not be saved.");
+                    }
+                }
+            }
+
+            if (wantsFollowUp)
+            {
+                bool created = await _repository.CreateAsync(new AppointmentCreateViewModel
+                {
+                    PatientId = model.PatientId,
+                    DoctorId = model.DoctorId,
+                    AppointmentDate = followUpDate,
+                    AppointmentTime = followUpTime,
+                    Status = "Scheduled"
+                });
+
+                if (created) messages.Add($"Follow-up scheduled for {followUpDate:dd.MM.yyyy} at {followUpTime:hh\\:mm}.");
+                else warnings.Add("The follow-up appointment could not be scheduled.");
+            }
+
+            TempData["Success"] = string.Join(" ", messages);
+            if (warnings.Count > 0) TempData["Error"] = string.Join(" ", warnings);
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        private async Task PopulateEditAsync(AppointmentEditViewModel model)
+        {
+            await PopulateDropdownsAsync(model.PatientId, model.DoctorId);
+            ViewBag.ExistingRecord = await _medicalRecordRepository.GetByAppointmentIdAsync(model.Id);
         }
 
         [HttpPost]

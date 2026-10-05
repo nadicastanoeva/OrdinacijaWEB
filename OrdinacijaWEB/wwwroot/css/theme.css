@@ -1809,3 +1809,19 @@ font {
         padding: 0 !important;
     }
 }
+.auth-card .input-group > .form-floating > .form-control {
+    height: calc(3.5rem + 2px);
+    min-height: calc(3.5rem + 2px);
+    padding: 1.625rem 0.9rem 0.625rem;
+    line-height: 1.25;
+    border-left: 1px solid var(--c-line);
+}
+
+.auth-card .input-group > .form-floating > label {
+    padding: 1rem 0.9rem;
+}
+
+.auth-card .input-group > .form-floating > .form-control:focus {
+    border-color: var(--c-primary);
+    box-shadow: none;
+}

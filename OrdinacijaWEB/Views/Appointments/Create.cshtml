@@ -6,19 +6,33 @@
     var isPatient = self != null;
 }
 
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" />
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" />
+@section Styles {
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" />
+    <link rel="stylesheet" href="~/css/forms.css" asp-append-version="true" />
+}
 
-<div class="container py-4" style="max-width: 650px;">
-    <div class="card border-0 shadow-sm rounded-4">
-        <div class="card-body p-4">
-            <h3 class="fw-bold text-primary mb-4">
-                <i class="bi bi-calendar-plus me-2"></i>New Appointment
-            </h3>
+<div class="page-head">
+    <div>
+        <h1>New appointment</h1>
+        <p>Choose a doctor, a date and a free time slot.</p>
+    </div>
+</div>
+
+<div class="form-wrap">
+    <div class="form-panel">
+        <div class="form-panel-head">
+            <span class="fp-icon"><i class="bi bi-calendar-plus"></i></span>
+            <div>
+                <h2>Appointment details</h2>
+                <small>All fields are required</small>
+            </div>
+        </div>
+        <div>
 
             @if (!ViewData.ModelState.IsValid)
             {
-                <div class="alert alert-danger alert-dismissible fade show rounded-3 mb-4" role="alert">
+                <div class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
                     <div class="d-flex align-items-center">
                         <i class="bi bi-exclamation-triangle-fill fs-4 me-3"></i>
                         <div>
@@ -89,7 +103,7 @@
                         <small class="text-muted" id="slotStatusHint">Select doctor & date first</small>
                     </label>
                     <input type="hidden" asp-for="AppointmentTime" id="AppointmentTime" required />
-                    <div id="timeSlotsContainer" class="d-flex flex-wrap gap-2 p-3 bg-light rounded-3 border">
+                    <div id="timeSlotsContainer" class="slot-grid">
                         <span class="text-muted small">Please select a doctor and date to see available time slots.</span>
                     </div>
                     <span asp-validation-for="AppointmentTime" class="text-danger"></span>
@@ -111,9 +125,9 @@
                     </div>
                 }
 
-                <div class="d-flex justify-content-between mt-4">
-                    <a asp-action="Index" class="btn btn-outline-secondary rounded-pill px-4">Cancel</a>
-                    <button type="submit" class="btn btn-success rounded-pill px-4">Save Appointment</button>
+                <div class="form-actions mt-4">
+                    <a asp-action="Index" class="btn btn-outline-secondary px-4"><i class="bi bi-x-circle me-1"></i>Cancel</a>
+                    <button type="submit" class="btn btn-primary px-4"><i class="bi bi-check-circle me-1"></i>Save Appointment</button>
                 </div>
             </form>
         </div>
@@ -185,7 +199,7 @@
                     data: { doctorId: doctorId, date: date },
                     success: function (slots) {
                         container.empty();
-                        hint.text('Green = Available | Red = Occupied');
+                        hint.text('Teal = available | Crossed out = taken');
 
                         if (!slots || slots.length === 0) {
                             container.html('<span class="text-danger small">No working slots available for this date.</span>');

@@ -1,5 +1,14 @@
 ﻿@model OrdinacijaWEB.Models.PagedResult<OrdinacijaWEB.Models.AppointmentViewModel>
 
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success">@TempData["Success"]</div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger">@TempData["Error"]</div>
+}
+
 <div id="kpiDataHolder"
      data-total="@Model.TotalCount"
      data-scheduled="@Model.ScheduledCount"
@@ -35,7 +44,19 @@
                                     @item.AppointmentDate.ToString("yyyy-MM-dd")
                                     <span class="badge bg-light text-dark border ms-1">@item.AppointmentTime</span>
                                 </td>
-                                <td class="fw-semibold">@item.PatientName</td>
+                                <td class="fw-semibold">
+                                    @if (isStaff && item.PatientId > 0)
+                                    {
+                                        <a href="#" class="text-dark text-decoration-none" title="Click for patient details"
+                                           onclick="showPatientInfo(@item.PatientId); return false;">
+                                            @item.PatientName <i class="bi bi-info-circle small text-muted ms-1"></i>
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        @item.PatientName
+                                    }
+                                </td>
                                 <td>Dr. @item.DoctorName</td>
                                 <td>
                                     <span class="badge bg-info text-dark bg-opacity-10 border border-info">@item.Specialty</span>
@@ -63,6 +84,7 @@
                                         bool isScheduled = item.Status == "Scheduled";
                                         bool isInProgress = item.Status == "InProgress" || item.Status == "In Progress";
                                         bool isClosed = item.Status == "Completed" || item.Status == "Canceled";
+                                        bool isPast = item.AppointmentDate.Date + item.AppointmentTime < DateTime.Now;
                                         string safePatient = System.Net.WebUtility.HtmlEncode(item.PatientName ?? "").Replace("'", "\\'");
                                     }
                                     <div class="ord-actions">
@@ -93,6 +115,19 @@
                                                     <i class="bi bi-star-fill"></i> Rate
                                                 </a>
                                             }
+                                        }
+
+                                        @if (!isStaff && isScheduled && !isPast)
+                                        {
+                                            <a asp-controller="MyAppointments" asp-action="Reschedule" asp-route-id="@item.Id" class="ord-act-icon" title="Reschedule">
+                                                <i class="bi bi-calendar2-week"></i>
+                                            </a>
+                                            <form asp-controller="MyAppointments" asp-action="Cancel" asp-route-id="@item.Id" method="post" class="d-inline m-0"
+                                                  data-confirm="Are you sure you want to cancel this appointment?" data-confirm-type="delete">
+                                                <button type="submit" class="ord-act-icon text-danger" title="Cancel appointment">
+                                                    <i class="bi bi-x-lg"></i>
+                                                </button>
+                                            </form>
                                         }
 
                                         <a asp-action="Details" asp-route-id="@item.Id" class="ord-act-icon" title="Details">
@@ -149,6 +184,71 @@
         </div>
     </div>
 </div>
+
+<div class="modal fade" id="patientInfoModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-person-vcard me-2"></i><span id="piName">Patient</span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="piError" class="alert alert-danger d-none mb-0"></div>
+                <div id="piContent">
+                    <dl class="row mb-0">
+                        <dt class="col-sm-4 text-muted fw-normal">EMBG</dt>
+                        <dd class="col-sm-8 fw-semibold" id="piEmbg" translate="no">-</dd>
+
+                        <dt class="col-sm-4 text-muted fw-normal">Phone</dt>
+                        <dd class="col-sm-8" id="piPhone" translate="no">-</dd>
+
+                        <dt class="col-sm-4 text-muted fw-normal">Email</dt>
+                        <dd class="col-sm-8" id="piEmail" translate="no">-</dd>
+
+                        <dt class="col-sm-4 text-muted fw-normal">Account</dt>
+                        <dd class="col-sm-8" id="piAccount" translate="no">-</dd>
+                    </dl>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <a href="#" id="piProfileLink" class="btn btn-sm btn-outline-primary"><i class="bi bi-person-lines-fill me-1"></i>Open full profile</a>
+                <button type="button" class="btn btn-sm btn-light" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    window.showPatientInfo = function (patientId) {
+        var el = document.getElementById('patientInfoModal');
+        if (!el) return;
+
+        $('#piName').text('Patient');
+        $('#piEmbg, #piPhone, #piEmail, #piAccount').text('Loading...');
+        $('#piError').addClass('d-none').text('');
+        $('#piContent').removeClass('d-none');
+        $('#piProfileLink').attr('href', '/Patients/Details/' + patientId);
+
+        bootstrap.Modal.getOrCreateInstance(el).show();
+
+        $.getJSON('/PatientInfo/Get/' + patientId)
+            .done(function (d) {
+                $('#piName').text(d.fullName || 'Patient');
+                $('#piEmbg').text(d.embg || '-');
+                $('#piPhone').text(d.phone || '-');
+                $('#piEmail').text(d.email || '-');
+                if (d.hasAccount) {
+                    $('#piAccount').text(d.username);
+                } else {
+                    $('#piAccount').text('No account (not registered online)');
+                }
+            })
+            .fail(function () {
+                $('#piContent').addClass('d-none');
+                $('#piError').removeClass('d-none').text('Could not load patient details.');
+            });
+    };
+</script>
 
 @if (Model != null && Model.TotalCount > 0)
 {

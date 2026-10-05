@@ -150,13 +150,13 @@
                                 }
                                 @if (l.CanRestore)
                                 {
-                                    <form asp-action="Restore" method="post" onsubmit="return confirm('Restore this record?');">
+                                    <form asp-action="Restore" method="post" data-confirm="Restore this record?" data-confirm-type="delete">
                                         <input type="hidden" name="entity" value="@l.Entity" />
                                         <input type="hidden" name="id" value="@l.EntityId" />
                                         <input type="hidden" name="returnUrl" value="@returnUrl" />
                                         <button type="submit" class="btn btn-sm btn-outline-success">Restore</button>
                                     </form>
-                                    <form asp-action="PermanentDelete" method="post" onsubmit="return confirm('Permanently delete this record? This cannot be undone.');">
+                                    <form asp-action="PermanentDelete" method="post" data-confirm="Permanently delete this record? This cannot be undone." data-confirm-type="delete">
                                         <input type="hidden" name="entity" value="@l.Entity" />
                                         <input type="hidden" name="id" value="@l.EntityId" />
                                         <input type="hidden" name="returnUrl" value="@returnUrl" />

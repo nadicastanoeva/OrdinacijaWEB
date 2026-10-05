@@ -31,6 +31,9 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/clinic.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/theme.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/home.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/home.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/dialogs.css" asp-append-version="true" />
     @await RenderSectionAsync("Styles", required: false)
 </head>
 <body data-load-error="@L["Common.LoadError"]">
@@ -143,7 +146,7 @@
     }
     else
     {
-        <header translate="no">
+        <header translate="no" class="public-header">
             <nav class="navbar navbar-expand-lg site-nav">
                 <div class="container-xl">
                     <a class="navbar-brand" asp-controller="Home" asp-action="Index"><i class="bi bi-heart-pulse brand-icon"></i> @L["Brand"]</a>
@@ -210,6 +213,24 @@
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+            window.ordDialogText = {
+                Cancel: @Json.Serialize(L["Dlg.Cancel"]),
+                GoBack: @Json.Serialize(L["Dlg.GoBack"]),
+                Confirm: @Json.Serialize(L["Dlg.Confirm"]),
+                Delete: @Json.Serialize(L["Dlg.Delete"]),
+                DeleteForever: @Json.Serialize(L["Dlg.DeleteForever"]),
+                Restore: @Json.Serialize(L["Dlg.Restore"]),
+                CancelAppt: @Json.Serialize(L["Dlg.CancelAppt"]),
+                TitleDelete: @Json.Serialize(L["Dlg.TitleDelete"]),
+                TitlePurge: @Json.Serialize(L["Dlg.TitlePurge"]),
+                TitleRestore: @Json.Serialize(L["Dlg.TitleRestore"]),
+                TitleCancel: @Json.Serialize(L["Dlg.TitleCancel"]),
+                TitleConfirm: @Json.Serialize(L["Dlg.TitleConfirm"])
+                };
+    </script>
+    <script src="~/js/dialogs.js" asp-append-version="true"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     @if (isAuth)
     {

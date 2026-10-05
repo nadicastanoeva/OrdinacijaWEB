@@ -1,0 +1,208 @@
+﻿/* ===== Shared form styling (Edit / Create / Reschedule / Medical record) ===== */
+
+.form-wrap {
+    max-width: 860px;
+    margin: 0 auto;
+}
+
+.form-panel {
+    background: var(--c-surface);
+    border: 1px solid var(--c-line);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-soft);
+    padding: 1.5rem 1.75rem;
+    margin-bottom: 1.25rem;
+    height: auto;
+}
+
+.form-panel-head {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+}
+
+    .form-panel-head .fp-icon {
+        flex: 0 0 38px;
+        width: 38px;
+        height: 38px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 11px;
+        background: var(--c-primary-soft);
+        color: var(--c-primary-dark);
+        font-size: 1.1rem;
+    }
+
+    .form-panel-head h2 {
+        margin: 0;
+        font-size: 1.05rem;
+        font-weight: 800;
+    }
+
+    .form-panel-head small {
+        display: block;
+        color: var(--c-muted);
+        font-weight: 500;
+    }
+
+.form-panel .form-label i {
+    color: var(--c-primary);
+}
+
+.form-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding-top: 0.25rem;
+}
+
+/* ----- Time slot chips ----- */
+.slot-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    padding: 0.85rem;
+    background: var(--c-surface-2);
+    border: 1px dashed var(--c-line);
+    border-radius: 12px;
+}
+
+.slot-chip,
+.slot-btn {
+    border-radius: 999px !important;
+    padding: 0.3rem 0.85rem !important;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.slot-chip {
+    border: 1px solid var(--c-primary);
+    background: var(--c-surface);
+    color: var(--c-primary-dark);
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+    .slot-chip:hover:not(:disabled) {
+        background: var(--c-primary-soft);
+    }
+
+    .slot-chip.is-selected {
+        background: var(--grad-primary);
+        border-color: transparent;
+        color: #fff;
+    }
+
+    .slot-chip:disabled {
+        border-color: var(--c-line);
+        background: var(--c-surface-2);
+        color: #a0aec0;
+        text-decoration: line-through;
+        cursor: not-allowed;
+    }
+
+/* Create page uses Bootstrap success/danger buttons for slots - map them to the theme */
+.slot-btn.btn-outline-success {
+    border-color: var(--c-primary);
+    color: var(--c-primary-dark);
+    background: var(--c-surface);
+}
+
+    .slot-btn.btn-outline-success:hover {
+        background: var(--c-primary-soft);
+        color: var(--c-primary-dark);
+    }
+
+.slot-btn.btn-success {
+    background: var(--grad-primary);
+    border-color: transparent;
+    color: #fff;
+}
+
+.slot-btn.btn-outline-danger.disabled,
+.slot-btn.btn-outline-danger:disabled {
+    border-color: var(--c-line);
+    background: var(--c-surface-2);
+    color: #a0aec0;
+    text-decoration: line-through;
+    opacity: 1;
+}
+
+/* ----- Completed section ----- */
+.complete-note {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+    padding: 0.85rem 1rem;
+    margin-bottom: 1.25rem;
+    border-radius: 12px;
+    background: var(--c-primary-soft);
+    color: var(--c-primary-dark);
+    font-size: 0.9rem;
+}
+
+    .complete-note i {
+        font-size: 1.2rem;
+    }
+
+.record-readonly {
+    background: var(--c-surface-2);
+    border: 1px solid var(--c-line);
+    border-radius: 12px;
+    padding: 0.85rem 1rem;
+    margin-bottom: 0.9rem;
+    white-space: pre-wrap;
+}
+
+    .record-readonly small {
+        display: block;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        font-weight: 700;
+        color: var(--c-muted);
+        margin-bottom: 0.2rem;
+    }
+
+.followup-switch {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--c-line);
+    border-radius: 12px;
+    background: var(--c-surface-2);
+}
+
+    .followup-switch .form-check-input {
+        width: 2.6em;
+        height: 1.4em;
+        cursor: pointer;
+    }
+
+        .followup-switch .form-check-input:checked {
+            background-color: var(--c-primary);
+            border-color: var(--c-primary);
+        }
+
+/* select2 inside themed forms */
+.select2-container--bootstrap-5 .select2-selection {
+    border-radius: 10px !important;
+    border-color: var(--c-line) !important;
+    min-height: calc(1.5em + 0.75rem + 2px);
+}
+
+.select2-container--bootstrap-5.select2-container--focus .select2-selection,
+.select2-container--bootstrap-5.select2-container--open .select2-selection {
+    border-color: var(--c-primary) !important;
+    box-shadow: 0 0 0 0.2rem rgba(13, 148, 136, 0.2) !important;
+}
+
+.select2-container--bootstrap-5 .select2-results__option--highlighted {
+    background: var(--c-primary) !important;
+    color: #fff !important;
+}

@@ -1,118 +1,220 @@
-﻿@model OrdinacijaWEB.Models.AppointmentViewModel
+﻿@model OrdinacijaWEB.Models.AppointmentEditViewModel
+@using System.Globalization
 
 @{
     ViewData["Title"] = "Edit / Reschedule Appointment";
+    var existing = ViewBag.ExistingRecord as OrdinacijaWEB.Models.MedicalRecordViewModel;
+    bool isCompleted = Model.Status == "Completed";
+    string stClass = Model.Status switch
+    {
+        "Scheduled" => "st-scheduled",
+        "In Progress" => "st-progress",
+        "Completed" => "st-completed",
+        _ => "st-canceled"
+    };
 }
 
-<div class="container mt-4">
-    <div class="row justify-content-center">
-        <div class="col-lg-8">
-            <div class="card shadow border-0 rounded-3">
-                <div class="card-header bg-warning text-dark py-3 d-flex justify-content-between align-items-center">
-                    <h5 class="mb-0 fw-bold">
-                        <i class="bi bi-pencil-square me-2"></i>Edit / Reschedule Appointment #@Model.Id
-                    </h5>
-                    <a asp-action="Index" class="btn btn-sm btn-outline-dark">
-                        <i class="bi bi-arrow-left me-1"></i>Back to List
-                    </a>
+@section Styles {
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/forms.css" asp-append-version="true" />
+}
+
+<div class="pro-hero">
+    <div class="pro-date" translate="no">
+        <strong>@Model.AppointmentDate.ToString("dd")</strong>
+        <span>@Model.AppointmentDate.ToString("MMM yyyy", CultureInfo.InvariantCulture)</span>
+    </div>
+    <div class="pro-main">
+        <h1>Edit appointment #@Model.Id</h1>
+        <div class="pro-tags">
+            <span class="pro-tag" translate="no"><i class="bi bi-clock"></i>@Model.AppointmentTime.ToString(@"hh\:mm")</span>
+            <span class="pro-tag @stClass" id="heroStatus"><i class="bi bi-flag"></i><span id="heroStatusText">@Model.Status</span></span>
+            @if (!string.IsNullOrWhiteSpace(Model.Specialty))
+            {
+                <span class="pro-tag"><i class="bi bi-heart-pulse"></i>@Model.Specialty</span>
+            }
+        </div>
+    </div>
+    <div class="pro-actions">
+        <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-light"><i class="bi bi-eye me-1"></i>Details</a>
+        <a asp-action="Index" class="btn btn-outline-light"><i class="bi bi-arrow-left me-1"></i>Back to list</a>
+    </div>
+</div>
+
+<div class="form-wrap">
+    <form asp-action="Edit" asp-route-id="@Model.Id" method="post" id="editAppointmentForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="Id" value="@Model.Id" />
+
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger mb-3" role="alert"></div>
+
+        <!-- ===== Appointment details ===== -->
+        <div class="form-panel">
+            <div class="form-panel-head">
+                <span class="fp-icon"><i class="bi bi-calendar2-check"></i></span>
+                <div>
+                    <h2>Appointment details</h2>
+                    <small>Change the patient, doctor, date, time or status</small>
                 </div>
-                <div class="card-body p-4">
-                    <form asp-action="Edit" asp-route-id="@Model.Id" method="post" id="editAppointmentForm">
-                        @Html.AntiForgeryToken()
-                        <input type="hidden" asp-for="Id" value="@Model.Id" />
+            </div>
 
-                        <div asp-validation-summary="ModelOnly" class="alert alert-danger mb-3" role="alert"></div>
+            <div class="mb-3">
+                <label asp-for="PatientId" class="form-label"><i class="bi bi-person me-1"></i>Patient</label>
+                <select asp-for="PatientId" class="form-select" id="patientSelect" required>
+                    @if (Model.PatientId > 0)
+                    {
+                        <option value="@Model.PatientId" selected="selected">
+                            @(ViewBag.SelectedPatientName ?? Model.PatientName ?? $"Patient #{Model.PatientId}")
+                        </option>
+                    }
+                    else
+                    {
+                        <option value="">-- Search and Select Patient --</option>
+                    }
+                </select>
+                <span asp-validation-for="PatientId" class="text-danger small"></span>
+            </div>
 
-                        <div class="mb-3">
-                            <label asp-for="PatientId" class="form-label fw-bold">
-                                <i class="bi bi-person me-1 text-primary"></i>Patient
-                            </label>
-                            <select asp-for="PatientId" class="form-select" id="patientSelect" required>
-                                @if (Model.PatientId > 0)
-                                {
-                                    <option value="@Model.PatientId" selected="selected">
-                                        @(ViewBag.SelectedPatientName ?? Model.PatientName ?? $"Patient #{Model.PatientId}")
-                                    </option>
-                                }
-                                else
-                                {
-                                    <option value="">-- Search and Select Patient --</option>
-                                }
-                            </select>
-                            <span asp-validation-for="PatientId" class="text-danger small"></span>
+            <div class="mb-3">
+                <label asp-for="DoctorId" class="form-label"><i class="bi bi-person-badge me-1"></i>Doctor</label>
+                <select asp-for="DoctorId" asp-items="ViewBag.Doctors" class="form-select" id="doctorSelect" required>
+                    <option value="">-- Select Doctor --</option>
+                </select>
+                <span asp-validation-for="DoctorId" class="text-danger small"></span>
+            </div>
+
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label asp-for="AppointmentDate" class="form-label"><i class="bi bi-calendar3 me-1"></i>Date</label>
+                    <input asp-for="AppointmentDate" type="date" class="form-control" id="appointmentDate"
+                           value="@Model.AppointmentDate.ToString("yyyy-MM-dd")" required />
+                    <span asp-validation-for="AppointmentDate" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label asp-for="AppointmentTime" class="form-label"><i class="bi bi-clock me-1"></i>Time</label>
+                    <input asp-for="AppointmentTime" type="time" class="form-control" id="appointmentTime"
+                           value="@Model.AppointmentTime.ToString(@"hh\:mm")" required />
+                    <span asp-validation-for="AppointmentTime" class="text-danger small"></span>
+                </div>
+            </div>
+
+            <div class="mb-3" id="slotsContainer" style="display: none;">
+                <label class="form-label small text-muted">Available time slots for the selected date</label>
+                <div id="slotsList" class="slot-grid"></div>
+            </div>
+
+            <div class="mb-0">
+                <label asp-for="Status" class="form-label"><i class="bi bi-flag me-1"></i>Status</label>
+                <select asp-for="Status" class="form-select" id="statusSelect" required>
+                    <option value="Scheduled">Scheduled</option>
+                    <option value="In Progress">In Progress</option>
+                    <option value="Completed">Completed</option>
+                    <option value="Canceled">Canceled</option>
+                </select>
+                <span asp-validation-for="Status" class="text-danger small"></span>
+            </div>
+        </div>
+
+        <!-- ===== Shown only when status = Completed ===== -->
+        <div id="completedSections" style="display: @(isCompleted ? "block" : "none");">
+
+            <div class="form-panel">
+                <div class="form-panel-head">
+                    <span class="fp-icon"><i class="bi bi-file-earmark-medical"></i></span>
+                    <div>
+                        <h2>Examination record</h2>
+                        <small>Anamnesis, diagnosis and therapy for this visit</small>
+                    </div>
+                </div>
+
+                @if (existing != null)
+                {
+                    <div class="complete-note">
+                        <i class="bi bi-check-circle-fill"></i>
+                        <div>
+                            An examination record already exists for this appointment.
+                            <a asp-controller="MedicalRecord" asp-action="Details" asp-route-id="@existing.Id" class="fw-semibold">Open the full record</a>
                         </div>
+                    </div>
+                    <div class="record-readonly"><small>Anamnesis</small>@(string.IsNullOrWhiteSpace(existing.Anamnesis) ? "-" : existing.Anamnesis)</div>
+                    <div class="record-readonly"><small>Diagnosis</small>@(string.IsNullOrWhiteSpace(existing.Diagnosis) ? "-" : existing.Diagnosis)</div>
+                    <div class="record-readonly mb-0"><small>Therapy</small>@(string.IsNullOrWhiteSpace(existing.Therapy) ? "-" : existing.Therapy)</div>
+                }
+                else
+                {
+                    <div class="mb-3">
+                        <label asp-for="Anamnesis" class="form-label"><i class="bi bi-journal-text me-1"></i>Anamnesis / Symptoms</label>
+                        <textarea asp-for="Anamnesis" class="form-control" rows="3" placeholder="Patient complaints, history and current symptoms..."></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="Diagnosis" class="form-label"><i class="bi bi-activity me-1"></i>Diagnosis</label>
+                        <input asp-for="Diagnosis" class="form-control" placeholder="Primary diagnosis code or description..." />
+                    </div>
+                    <div class="mb-0">
+                        <label asp-for="Therapy" class="form-label"><i class="bi bi-capsule me-1"></i>Therapy &amp; prescribed medications</label>
+                        <textarea asp-for="Therapy" class="form-control" rows="3" placeholder="Medications, dosage and follow-up instructions..."></textarea>
+                    </div>
+                }
+            </div>
 
-                        <div class="mb-3">
-                            <label asp-for="DoctorId" class="form-label fw-bold">
-                                <i class="bi bi-person-badge me-1 text-primary"></i>Doctor
-                            </label>
-                            <select asp-for="DoctorId" asp-items="ViewBag.Doctors" class="form-select" id="doctorSelect" required>
-                                <option value="">-- Select Doctor --</option>
-                            </select>
-                            <span asp-validation-for="DoctorId" class="text-danger small"></span>
+            <div class="form-panel">
+                <div class="form-panel-head">
+                    <span class="fp-icon"><i class="bi bi-calendar-plus"></i></span>
+                    <div>
+                        <h2>Follow-up appointment</h2>
+                        <small>Optionally book the next visit for the same patient and doctor</small>
+                    </div>
+                </div>
+
+                <div class="followup-switch mb-3">
+                    <label class="mb-0 fw-semibold" for="ScheduleFollowUp">Schedule a follow-up visit</label>
+                    <div class="form-check form-switch m-0">
+                        <input asp-for="ScheduleFollowUp" class="form-check-input" id="ScheduleFollowUp" role="switch" />
+                    </div>
+                </div>
+
+                <div id="followUpBody" style="display: @(Model.ScheduleFollowUp ? "block" : "none");">
+                    <div class="mb-3">
+                        <label asp-for="FollowUpDate" class="form-label"><i class="bi bi-calendar3 me-1"></i>Follow-up date</label>
+                        <input asp-for="FollowUpDate" type="date" class="form-control" id="followUpDate"
+                               min="@DateTime.Today.ToString("yyyy-MM-dd")"
+                               value="@(Model.FollowUpDate?.ToString("yyyy-MM-dd"))" />
+                        <span asp-validation-for="FollowUpDate" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label"><i class="bi bi-clock me-1"></i>Free time slots</label>
+                        <input type="hidden" asp-for="FollowUpTime" id="followUpTime" value="@(Model.FollowUpTime?.ToString(@"hh\:mm\:ss"))" />
+                        <div id="followUpSlots" class="slot-grid">
+                            <span class="text-muted small">Pick a date to see the doctor's free slots.</span>
                         </div>
-
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label asp-for="AppointmentDate" class="form-label fw-bold">
-                                    <i class="bi bi-calendar3 me-1 text-primary"></i>Date
-                                </label>
-                                <input asp-for="AppointmentDate" type="date" class="form-control" id="appointmentDate" 
-                                       value="@Model.AppointmentDate.ToString("yyyy-MM-dd")" required />
-                                <span asp-validation-for="AppointmentDate" class="text-danger small"></span>
-                            </div>
-
-                            <div class="col-md-6 mb-3">
-                                <label asp-for="AppointmentTime" class="form-label fw-bold">
-                                    <i class="bi bi-clock me-1 text-primary"></i>Time
-                                </label>
-                                <input asp-for="AppointmentTime" type="time" class="form-control" id="appointmentTime" value="@Model.AppointmentTime" required />
-                                <span asp-validation-for="AppointmentTime" class="text-danger small"></span>
-                            </div>
-                        </div>
-
-                        <div class="mb-3" id="slotsContainer" style="display: none;">
-                            <label class="form-label fw-semibold text-muted small">Available Time Slots for Selected Date:</label>
-                            <div id="slotsList" class="d-flex flex-wrap gap-2"></div>
-                        </div>
-
-                        <div class="mb-4">
-                            <label asp-for="Status" class="form-label fw-bold">
-                                <i class="bi bi-flag me-1 text-primary"></i>Status
-                            </label>
-                            <select asp-for="Status" class="form-select" id="statusSelect" required>
-                                <option value="Scheduled">Scheduled</option>
-                                <option value="In Progress">In Progress</option>
-                                <option value="Completed">Completed</option>
-                                <option value="Canceled">Canceled</option>
-                            </select>
-                            <span asp-validation-for="Status" class="text-danger small"></span>
-                        </div>
-
-                        <div class="d-flex justify-content-between align-items-center pt-3 border-top">
-                            <a asp-action="Index" class="btn btn-outline-secondary px-4">
-                                <i class="bi bi-x-circle me-1"></i>Cancel
-                            </a>
-                            <button type="submit" class="btn btn-warning px-4 fw-bold">
-                                <i class="bi bi-check-circle me-1"></i>Save Changes
-                            </button>
-                        </div>
-                    </form>
+                    </div>
                 </div>
             </div>
         </div>
-    </div>
+
+        <div class="form-actions mb-4">
+            <a asp-action="Index" class="btn btn-outline-secondary px-4">
+                <i class="bi bi-x-circle me-1"></i>Cancel
+            </a>
+            <button type="submit" class="btn btn-primary px-4">
+                <i class="bi bi-check-circle me-1"></i>Save Changes
+            </button>
+        </div>
+    </form>
 </div>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
-
-    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
-    <link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" rel="stylesheet" />
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 
     <script>
         $(document).ready(function () {
+            var slotsUrl = '@Url.Action("GetAvailableSlots", "Appointments")';
+            var originalDate = '@Model.AppointmentDate.ToString("yyyy-MM-dd")';
+            var originalTime = '@Model.AppointmentTime.ToString(@"hh\:mm")';
+            var originalDoctor = '@Model.DoctorId';
+
             $('#patientSelect').select2({
                 theme: 'bootstrap-5',
                 placeholder: 'Search patient by name or EMBG...',
@@ -121,65 +223,130 @@
                     url: '@Url.Action("SearchPatients", "Appointments")',
                     dataType: 'json',
                     delay: 250,
-                    data: function (params) {
-                        return { term: params.term };
-                    },
-                    processResults: function (data) {
-                        return { results: data };
-                    },
+                    data: function (params) { return { term: params.term }; },
+                    processResults: function (data) { return { results: data }; },
                     cache: true
                 }
             });
 
+            /* ---------- Status: show / hide the "Completed" sections ---------- */
+            var statusClasses = { 'Scheduled': 'st-scheduled', 'In Progress': 'st-progress', 'Completed': 'st-completed', 'Canceled': 'st-canceled' };
+
+            function applyStatus() {
+                var status = $('#statusSelect').val();
+                $('#completedSections').toggle(status === 'Completed');
+                $('#heroStatusText').text(status);
+                $('#heroStatus').removeClass('st-scheduled st-progress st-completed st-canceled').addClass(statusClasses[status] || '');
+            }
+            $('#statusSelect').on('change', applyStatus);
+            applyStatus();
+
+            $('#ScheduleFollowUp').on('change', function () {
+                $('#followUpBody').toggle(this.checked);
+                if (this.checked) loadFollowUpSlots();
+            });
+
+            /* ---------- Main appointment slots ---------- */
             function loadAvailableSlots() {
                 var doctorId = $('#doctorSelect').val();
                 var date = $('#appointmentDate').val();
+                var $list = $('#slotsList');
 
-                if (doctorId && date) {
-                    $.ajax({
-                        url: '@Url.Action("GetAvailableSlots", "Appointments")',
-                        type: 'GET',
-                        data: { doctorId: doctorId, date: date },
-                        success: function (slots) {
-                            var $list = $('#slotsList');
-                            $list.empty();
+                if (!doctorId || !date) { $('#slotsContainer').hide(); return; }
 
-                            if (slots && slots.length > 0) {
-                                $('#slotsContainer').show();
-                                var currentTime = $('#appointmentTime').val();
+                $.getJSON(slotsUrl, { doctorId: doctorId, date: date }).done(function (slots) {
+                    $list.empty();
+                    if (!slots || !slots.length) { $('#slotsContainer').hide(); return; }
+                    $('#slotsContainer').show();
 
-                                $.each(slots, function (i, slot) {
-                                    var timeStr = typeof slot === 'string' ? slot : (slot.time || slot.Value || '');
-                                    var isAvailable = typeof slot === 'string' ? !slots.includes(timeStr) : (slot.isAvailable !== false);
-                                    var isSelected = (timeStr === currentTime || timeStr.startsWith(currentTime));
-                                    
-                                    var btnClass = isAvailable 
-                                        ? (isSelected ? 'btn-primary' : 'btn-outline-primary') 
-                                        : (isSelected ? 'btn-primary' : 'btn-outline-secondary disabled');
+                    var current = ($('#appointmentTime').val() || '').substring(0, 5);
 
-                                    var $btn = $('<button type="button" class="btn btn-sm ' + btnClass + ' me-1 mb-1">' + timeStr + '</button>');
-                                    
-                                    if (isAvailable || isSelected) {
-                                        $btn.click(function () {
-                                            $('#appointmentTime').val(timeStr);
-                                            $('#slotsList button').removeClass('btn-primary').addClass('btn-outline-primary');
-                                            $(this).removeClass('btn-outline-primary').addClass('btn-primary');
-                                        });
-                                    }
-                                    $list.append($btn);
-                                });
-                            } else {
-                                $('#slotsContainer').hide();
-                            }
+                    $.each(slots, function (i, slot) {
+                        var t = slot.time;
+                        var isOwn = (date === originalDate && doctorId === originalDoctor && t === originalTime);
+                        var $btn = $('<button type="button" class="slot-chip"></button>').text(t);
+
+                        if (!slot.isAvailable && !isOwn) {
+                            $btn.prop('disabled', true).attr('title', 'Slot already taken');
+                        } else {
+                            if (t === current) $btn.addClass('is-selected');
+                            $btn.on('click', function () {
+                                $('#appointmentTime').val(t);
+                                $('#slotsList .slot-chip').removeClass('is-selected');
+                                $(this).addClass('is-selected');
+                            });
                         }
+                        $list.append($btn);
                     });
-                } else {
-                    $('#slotsContainer').hide();
-                }
+                }).fail(function () { $('#slotsContainer').hide(); });
             }
 
-            $('#doctorSelect, #appointmentDate').change(loadAvailableSlots);
+            $('#doctorSelect, #appointmentDate').on('change', loadAvailableSlots);
+            $('#appointmentTime').on('change', loadAvailableSlots);
             loadAvailableSlots();
+
+            /* ---------- Follow-up slots ---------- */
+            function loadFollowUpSlots() {
+                var doctorId = $('#doctorSelect').val();
+                var date = $('#followUpDate').val();
+                var $list = $('#followUpSlots');
+
+                if (!doctorId || !date) {
+                    $list.html('<span class="text-muted small">Pick a date to see the doctor\'s free slots.</span>');
+                    return;
+                }
+
+                $list.html('<span class="text-muted small">Loading free slots...</span>');
+
+                $.getJSON(slotsUrl, { doctorId: doctorId, date: date }).done(function (slots) {
+                    $list.empty();
+                    if (!slots || !slots.length) {
+                        $list.html('<span class="text-danger small">The doctor does not work on this date. Choose another day.</span>');
+                        $('#followUpTime').val('');
+                        return;
+                    }
+
+                    var chosen = ($('#followUpTime').val() || '').substring(0, 5);
+                    var anyFree = false;
+
+                    $.each(slots, function (i, slot) {
+                        var $btn = $('<button type="button" class="slot-chip"></button>').text(slot.time);
+                        if (!slot.isAvailable) {
+                            $btn.prop('disabled', true).attr('title', 'Slot already taken');
+                        } else {
+                            anyFree = true;
+                            if (slot.time === chosen) $btn.addClass('is-selected');
+                            $btn.on('click', function () {
+                                $('#followUpTime').val(slot.time + ':00');
+                                $('#followUpSlots .slot-chip').removeClass('is-selected');
+                                $(this).addClass('is-selected');
+                            });
+                        }
+                        $list.append($btn);
+                    });
+
+                    if (!anyFree) {
+                        $list.append('<span class="text-danger small ms-1">No free slots on this date.</span>');
+                        $('#followUpTime').val('');
+                    }
+                }).fail(function () {
+                    $list.html('<span class="text-danger small">Could not load slots. Please try again.</span>');
+                });
+            }
+
+            $('#followUpDate').on('change', function () { $('#followUpTime').val(''); loadFollowUpSlots(); });
+            $('#doctorSelect').on('change', function () { $('#followUpTime').val(''); loadFollowUpSlots(); });
+            if ($('#ScheduleFollowUp').is(':checked')) loadFollowUpSlots();
+
+            /* ---------- Client-side guard for the follow-up ---------- */
+            $('#editAppointmentForm').on('submit', function (e) {
+                if ($('#statusSelect').val() === 'Completed' && $('#ScheduleFollowUp').is(':checked')) {
+                    if (!$('#followUpDate').val() || !$('#followUpTime').val()) {
+                        e.preventDefault();
+                        ordToast('Please choose a date and a free time slot for the follow-up appointment, or turn the follow-up switch off.', 'warning');
+                    }
+                }
+            });
         });
     </script>
 }

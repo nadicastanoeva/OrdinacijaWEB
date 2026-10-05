@@ -1,0 +1,152 @@
+﻿@model OrdinacijaWEB.Models.AppointmentViewModel
+
+@{
+    ViewData["Title"] = "Reschedule Appointment";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/forms.css" asp-append-version="true" />
+}
+
+<div class="pro-hero">
+    <div class="pro-date" translate="no">
+        <strong>@Model.AppointmentDate.ToString("dd")</strong>
+        <span>@Model.AppointmentDate.ToString("MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)</span>
+    </div>
+    <div class="pro-main">
+        <h1>Reschedule appointment</h1>
+        <div class="pro-tags">
+            <span class="pro-tag"><i class="bi bi-person-badge"></i>Dr. @Model.DoctorName</span>
+            <span class="pro-tag" translate="no"><i class="bi bi-clock"></i>@Model.AppointmentTime.ToString(@"hh\:mm")</span>
+        </div>
+    </div>
+    <div class="pro-actions">
+        <a asp-controller="Appointments" asp-action="Index" class="btn btn-outline-light"><i class="bi bi-arrow-left me-1"></i>Back</a>
+    </div>
+</div>
+
+<div class="form-wrap">
+    <div class="row justify-content-center">
+        <div class="col-12">
+            <div class="form-panel">
+                <div>
+
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger mb-3" role="alert"></div>
+
+                    <div class="mb-4 p-3 rounded-3" style="background: var(--c-surface-2); border: 1px solid var(--c-line);">
+                        <div class="row">
+                            <div class="col-md-6 mb-2 mb-md-0">
+                                <small class="text-muted d-block">Doctor</small>
+                                <strong>Dr. @Model.DoctorName</strong>
+                                <span class="spec-badge ms-1" style="display:inline-block;padding:.15rem .6rem;border-radius:999px;background:var(--c-primary-soft);color:var(--c-primary-dark);font-size:.75rem;font-weight:700;">@Model.Specialty</span>
+                            </div>
+                            <div class="col-md-6">
+                                <small class="text-muted d-block">Current appointment</small>
+                                <strong translate="no">@Model.AppointmentDate.ToString("yyyy-MM-dd") at @Model.AppointmentTime.ToString(@"hh\:mm")</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <form asp-action="Reschedule" asp-route-id="@Model.Id" method="post" id="rescheduleForm">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold" for="date">
+                                <i class="bi bi-calendar3 me-1 text-primary"></i>New date
+                            </label>
+                            <input type="date" class="form-control" id="date" name="date"
+                                   min="@DateTime.Today.ToString("yyyy-MM-dd")"
+                                   value="@Model.AppointmentDate.ToString("yyyy-MM-dd")" required />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">
+                                <i class="bi bi-clock me-1 text-primary"></i>New time
+                            </label>
+                            <input type="hidden" id="time" name="time" value="" />
+                            <div id="slotsList" class="slot-grid"></div>
+                            <div id="noSlots" class="text-muted small d-none">No available slots on this date. Please choose another date.</div>
+                            <div id="slotsLoading" class="text-muted small">Loading available times...</div>
+                        </div>
+
+                        <div class="form-actions pt-3 border-top">
+                            <a asp-controller="Appointments" asp-action="Index" class="btn btn-outline-secondary px-4">Back</a>
+                            <button type="submit" class="btn btn-primary px-4" id="saveBtn" disabled>
+                                <i class="bi bi-check-circle me-1"></i>Save new time
+                            </button>
+                        </div>
+                    </form>
+
+                    <hr class="my-4" />
+
+                    <form asp-action="Cancel" asp-route-id="@Model.Id" method="post"
+                          data-confirm="Are you sure you want to cancel this appointment?" data-confirm-type="delete">
+                        <button type="submit" class="btn btn-outline-danger">
+                            <i class="bi bi-x-circle me-1"></i>Cancel this appointment instead
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            var doctorId = @Model.DoctorId;
+            var originalDate = '@Model.AppointmentDate.ToString("yyyy-MM-dd")';
+            var originalTime = '@Model.AppointmentTime.ToString(@"hh\:mm")';
+
+            function loadSlots() {
+                var date = $('#date').val();
+                $('#time').val('');
+                $('#saveBtn').prop('disabled', true);
+                $('#slotsList').empty();
+                $('#noSlots').addClass('d-none');
+
+                if (!date) { return; }
+
+                $('#slotsLoading').removeClass('d-none');
+
+                $.getJSON('@Url.Action("GetAvailableSlots", "Appointments")', { doctorId: doctorId, date: date })
+                    .done(function (slots) {
+                        $('#slotsLoading').addClass('d-none');
+
+                        var any = false;
+                        $.each(slots || [], function (i, slot) {
+                            var t = slot.time;
+                            var isCurrent = (date === originalDate && t === originalTime);
+                            var available = slot.isAvailable !== false;
+
+                            if (isCurrent) {
+                                $('#slotsList').append('<button type="button" class="slot-chip" disabled title="Your current time">' + t + ' (current)</button>');
+                                return;
+                            }
+                            if (!available) {
+                                $('#slotsList').append('<button type="button" class="slot-chip" disabled>' + t + '</button>');
+                                return;
+                            }
+
+                            any = true;
+                            var $btn = $('<button type="button" class="slot-chip"></button>').text(t);
+                            $btn.on('click', function () {
+                                $('#slotsList .slot-chip').removeClass('is-selected');
+                                $(this).addClass('is-selected');
+                                $('#time').val(t);
+                                $('#saveBtn').prop('disabled', false);
+                            });
+                            $('#slotsList').append($btn);
+                        });
+
+                        if (!any) { $('#noSlots').removeClass('d-none'); }
+                    })
+                    .fail(function () {
+                        $('#slotsLoading').addClass('d-none');
+                        $('#noSlots').removeClass('d-none').text('Could not load available times. Please try again.');
+                    });
+            }
+
+            $('#date').on('change', loadSlots);
+            loadSlots();
+        });
+    </script>
+}

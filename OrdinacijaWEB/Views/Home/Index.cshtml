@@ -17,6 +17,46 @@
         _ => "status-scheduled"
     };
 
+    string[] DayNames = L.IsEnglish
+        ? new[] { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }
+        : new[] { "Пон", "Вто", "Сре", "Чет", "Пет", "Саб", "Нед" };
+
+    List<int> ParseDays(string raw) => (raw ?? string.Empty)
+        .Split(',', StringSplitOptions.RemoveEmptyEntries)
+        .Select(x => int.TryParse(x.Trim(), out var n) ? n : 0)
+        .Where(n => n >= 1 && n <= 7).Distinct().OrderBy(n => n).ToList();
+
+    string FormatDays(IEnumerable<int> days)
+    {
+        var list = days.Distinct().OrderBy(n => n).ToList();
+        if (list.Count == 0) return "-";
+        var parts = new List<string>();
+        int i = 0;
+        while (i < list.Count)
+        {
+            int j = i;
+            while (j + 1 < list.Count && list[j + 1] == list[j] + 1) j++;
+            if (j - i >= 2) parts.Add(DayNames[list[i] - 1] + "-" + DayNames[list[j] - 1]);
+            else for (int k = i; k <= j; k++) parts.Add(DayNames[list[k] - 1]);
+            i = j + 1;
+        }
+        return string.Join(", ", parts);
+    }
+
+    var allDoctors = stats?.Doctors ?? new List<OrdinacijaWEB.Models.PublicDoctorViewModel>();
+    string clinicHours = "08:00-16:30";
+    string clinicDays = "Mon-Fri";
+    if (allDoctors.Any())
+    {
+        var earliest = allDoctors.Select(d => d.WorkStart).OrderBy(x => x).First();
+        var latest = allDoctors.Select(d => d.WorkEnd).OrderByDescending(x => x).First();
+        clinicHours = earliest + "-" + latest;
+        clinicDays = FormatDays(allDoctors.SelectMany(d => ParseDays(d.WorkDays)));
+    }
+    var specialties = allDoctors
+        .Select(d => string.IsNullOrWhiteSpace(d.Specialty) ? "General practice" : d.Specialty)
+        .GroupBy(s => s).OrderBy(g => g.Key).Select(g => new { Name = g.Key, Count = g.Count() }).ToList();
+
     string Initials(string name) => string.Concat(
         (name ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => char.ToUpperInvariant(p[0])));
 }
@@ -30,17 +70,32 @@
                     <span class="hero-tag"><i class="bi bi-hospital"></i> @L["Brand"] @(L.IsEnglish ? "Health Clinic" : "здравствена клиника")</span>
                     <h1>Book your clinic visit online</h1>
                     <p class="lead">Choose a doctor, pick a free time slot and follow your appointments from one account. The figures below are calculated from the clinic system.</p>
-                    <div class="d-flex flex-wrap gap-2">
+                    <div class="d-flex flex-wrap gap-2 mb-4">
                         <a asp-controller="Account" asp-action="Login" class="btn btn-light btn-lg"><i class="bi bi-box-arrow-in-right me-1"></i>Login</a>
                         <a asp-controller="Account" asp-action="Register" class="btn btn-outline-light btn-lg">Create account</a>
                     </div>
+                    @if (stats != null)
+                    {
+                        <div class="hero-chips">
+                            <span class="hero-chip"><i class="bi bi-person-badge"></i><strong>@allDoctors.Count</strong> Doctors</span>
+                            <span class="hero-chip"><i class="bi bi-heart-pulse"></i><strong>@specialties.Count</strong> Specialties</span>
+                            <span class="hero-chip"><i class="bi bi-people"></i><strong>@stats.TotalPatients</strong> Patients</span>
+                        </div>
+                    }
                 </div>
                 <div class="col-lg-5">
                     <div class="info-card">
                         <div class="info-row"><i class="bi bi-geo-alt"></i><div><small>Address</small>12 Zdravstvena St, Skopje</div></div>
                         <div class="info-row"><i class="bi bi-telephone"></i><div><small>Phone</small>02 3 123 456</div></div>
                         <div class="info-row"><i class="bi bi-envelope"></i><div><small>Email</small>contact@ordinacija.mk</div></div>
-                        <div class="info-row"><i class="bi bi-clock"></i><div><small>Working hours</small>Mon-Fri, 08:00-16:30</div></div>
+                        <div class="info-row">
+                            <i class="bi bi-clock"></i>
+                            <div>
+                                <small>Working hours</small>
+                                <span translate="no">@clinicDays, @clinicHours</span>
+                                <div class="hours-note">Exact hours depend on the doctor - see the list below.</div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -112,22 +167,41 @@
                 <p>Log in to see free time slots and book a visit.</p>
             </div>
 
-            @if (stats != null && stats.Doctors.Any())
+            @if (allDoctors.Any())
             {
-                <div class="row g-3">
-                    @foreach (var doctor in stats.Doctors)
+                <div class="doctor-toolbar">
+                    <div class="doctor-search">
+                        <i class="bi bi-search"></i>
+                        <input type="search" id="doctorSearch" class="form-control" placeholder="@(L.IsEnglish ? "Search doctor or specialty..." : "Пребарај лекар или специјалност...")" autocomplete="off" />
+                    </div>
+                    <div class="spec-chips" id="specChips" translate="no">
+                        <button type="button" class="spec-chip active" data-spec="">@(L.IsEnglish ? "All" : "Сите") <span>@allDoctors.Count</span></button>
+                        @foreach (var sp in specialties)
+                        {
+                            <button type="button" class="spec-chip" data-spec="@sp.Name">@sp.Name <span>@sp.Count</span></button>
+                        }
+                    </div>
+                </div>
+
+                <div class="row g-3" id="doctorGrid">
+                    @foreach (var doctor in allDoctors)
                     {
-                        <div class="col-md-6 col-lg-4">
-                            <div class="doctor-card">
+                        var spec = string.IsNullOrWhiteSpace(doctor.Specialty) ? "General practice" : doctor.Specialty;
+                        <div class="col-md-6 col-lg-4 doctor-col" data-spec="@spec" data-search="@((doctor.Name + " " + spec).ToLowerInvariant())">
+                            <div class="doctor-card doctor-card-pro">
                                 <div class="avatar">@Initials(doctor.Name)</div>
-                                <div>
+                                <div class="doctor-meta">
                                     <strong>Dr. @doctor.Name</strong>
-                                    <small>@(string.IsNullOrWhiteSpace(doctor.Specialty) ? "General practice" : doctor.Specialty)</small>
+                                    <span class="spec-badge">@spec</span>
+                                    <div class="doctor-hours" translate="no">
+                                        <i class="bi bi-clock"></i>@FormatDays(ParseDays(doctor.WorkDays)) &middot; @doctor.WorkStart-@doctor.WorkEnd
+                                    </div>
                                 </div>
                             </div>
                         </div>
                     }
                 </div>
+                <div class="empty-state d-none" id="doctorEmpty"><i class="bi bi-person-x"></i>No doctors match your search.</div>
             }
             else
             {
@@ -142,10 +216,10 @@
                 <div class="row align-items-center g-3">
                     <div class="col-lg-8">
                         <h2 class="h4 fw-bold mb-1">Contact the clinic</h2>
-                        <p class="mb-0 text-muted">12 Zdravstvena St, Skopje &middot; 02 3 123 456 &middot; contact@ordinacija.mk &middot; Mon-Fri, 08:00-16:30</p>
+                        <p class="mb-0">12 Zdravstvena St, Skopje &middot; 02 3 123 456 &middot; contact@ordinacija.mk &middot; <span translate="no">@clinicDays, @clinicHours</span></p>
                     </div>
                     <div class="col-lg-4 text-lg-end">
-                        <a asp-controller="Account" asp-action="Login" class="btn btn-primary btn-lg"><i class="bi bi-box-arrow-in-right me-1"></i>Login</a>
+                        <a asp-controller="Account" asp-action="Login" class="btn btn-light btn-lg"><i class="bi bi-box-arrow-in-right me-1"></i>Login</a>
                     </div>
                 </div>
             </div>
@@ -249,6 +323,41 @@ else if (isDoctor)
 }
 
 @section Scripts {
+    @if (!isAuthenticated)
+    {
+        <script>
+            (function () {
+                var cols = Array.prototype.slice.call(document.querySelectorAll('.doctor-col'));
+                if (!cols.length) return;
+                var search = document.getElementById('doctorSearch');
+                var chips = document.querySelectorAll('.spec-chip');
+                var empty = document.getElementById('doctorEmpty');
+                var activeSpec = '';
+
+                function apply() {
+                    var q = (search.value || '').trim().toLowerCase();
+                    var shown = 0;
+                    cols.forEach(function (c) {
+                        var ok = (!activeSpec || c.getAttribute('data-spec') === activeSpec)
+                              && (!q || c.getAttribute('data-search').indexOf(q) !== -1);
+                        c.classList.toggle('d-none', !ok);
+                        if (ok) shown++;
+                    });
+                    if (empty) empty.classList.toggle('d-none', shown !== 0);
+                }
+
+                search.addEventListener('input', apply);
+                chips.forEach(function (chip) {
+                    chip.addEventListener('click', function () {
+                        chips.forEach(function (c) { c.classList.remove('active'); });
+                        chip.classList.add('active');
+                        activeSpec = chip.getAttribute('data-spec');
+                        apply();
+                    });
+                });
+            })();
+        </script>
+    }
     @if (!isAuthenticated && stats != null)
     {
         <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>

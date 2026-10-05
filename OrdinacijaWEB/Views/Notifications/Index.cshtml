@@ -69,7 +69,7 @@
                     }
                     @if (isAdmin)
                     {
-                        <form asp-action="Delete" asp-route-id="@n.Id" method="post" onsubmit="return confirm('Delete this notification?');">
+                        <form asp-action="Delete" asp-route-id="@n.Id" method="post" data-confirm="Delete this notification?" data-confirm-type="delete">
                             @Html.AntiForgeryToken()
                             <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash3"></i></button>
                         </form>

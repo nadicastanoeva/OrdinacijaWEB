@@ -121,8 +121,12 @@ namespace OrdinacijaWEB.Controllers
 
             if (response.StatusCode >= System.Net.HttpStatusCode.InternalServerError)
             {
-                _logger.LogError("Registration failed: API returned {Status}", (int)response.StatusCode);
-                ModelState.AddModelError(string.Empty, "The server had a problem while processing your registration. Please try again shortly.");
+                var body = await response.Content.ReadAsStringAsync();
+                _logger.LogError("Registration failed: API returned {Status}: {Body}", (int)response.StatusCode, body);
+
+                // PRIVREMENO za dijagnostika: ja prikazuva vistinskata greska od API-to.
+                // Otkako ke se resi problemot, vrati ja generalnata poraka.
+                ModelState.AddModelError(string.Empty, "API " + (int)response.StatusCode + ": " + body);
                 return View(model);
             }
 

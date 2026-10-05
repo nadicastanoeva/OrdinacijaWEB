@@ -62,10 +62,10 @@
                             </td>
                             <td class="text-end pe-4">
                                 <div class="d-inline-flex gap-2">
-                                    <form asp-action="Restore" asp-route-id="@item.Id" asp-route-doctorId="@doctorId" method="post" onsubmit="return confirm('Restore this schedule entry?');">
+                                    <form asp-action="Restore" asp-route-id="@item.Id" asp-route-doctorId="@doctorId" method="post" data-confirm="Restore this schedule entry?" data-confirm-type="delete">
                                         <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-arrow-counterclockwise me-1"></i>Restore</button>
                                     </form>
-                                    <form asp-action="PermanentDelete" asp-route-id="@item.Id" asp-route-doctorId="@doctorId" method="post" onsubmit="return confirm('This permanently deletes the entry and cannot be undone. Continue?');">
+                                    <form asp-action="PermanentDelete" asp-route-id="@item.Id" asp-route-doctorId="@doctorId" method="post" data-confirm="This permanently deletes the entry and cannot be undone. Continue?" data-confirm-type="delete">
                                         <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-x-octagon me-1"></i>Delete permanently</button>
                                     </form>
                                 </div>

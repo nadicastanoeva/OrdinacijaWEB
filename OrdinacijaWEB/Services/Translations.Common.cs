@@ -45,6 +45,19 @@ public static partial class Translations
         T("Common.Valid", "Во ред", "Valid");
         T("Common.Back", "Назад", "Back");
 
+        T("Dlg.Cancel", "Откажи", "Cancel");
+        T("Dlg.GoBack", "Назад", "Go back");
+        T("Dlg.Confirm", "Потврди", "Confirm");
+        T("Dlg.Delete", "Избриши", "Delete");
+        T("Dlg.DeleteForever", "Избриши засекогаш", "Delete permanently");
+        T("Dlg.Restore", "Врати", "Restore");
+        T("Dlg.CancelAppt", "Откажи термин", "Cancel appointment");
+        T("Dlg.TitleDelete", "Да се избрише?", "Delete this item?");
+        T("Dlg.TitlePurge", "Трајно бришење", "Delete permanently?");
+        T("Dlg.TitleRestore", "Да се врати?", "Restore this item?");
+        T("Dlg.TitleCancel", "Да се откаже терминот?", "Cancel appointment?");
+        T("Dlg.TitleConfirm", "Потврда", "Please confirm");
+
         T("Login.Title", "Најава", "Login");
         T("Login.Heading", "Најава", "Sign in");
         T("Login.Sub", "Користи го твојот профил во клиниката за да продолжиш.", "Use your clinic account to continue.");

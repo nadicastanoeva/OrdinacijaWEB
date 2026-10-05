@@ -60,13 +60,13 @@
                                     <td class="text-secondary">@item.Message</td>
                                     <td class="text-end pe-4">
                                         <div class="btn-group btn-group-sm">
-                                            <form asp-action="Restore" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('Restore this notification?');">
+                                            <form asp-action="Restore" asp-route-id="@item.Id" method="post" class="d-inline" data-confirm="Restore this notification?" data-confirm-type="delete">
                                                 @Html.AntiForgeryToken()
                                                 <button type="submit" class="btn btn-outline-success">
                                                     <i class="bi bi-arrow-counterclockwise"></i> Restore
                                                 </button>
                                             </form>
-                                            <form asp-action="PermanentDelete" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('This will permanently delete the notification. This cannot be undone. Continue?');">
+                                            <form asp-action="PermanentDelete" asp-route-id="@item.Id" method="post" class="d-inline" data-confirm="This will permanently delete the notification. This cannot be undone. Continue?" data-confirm-type="delete">
                                                 @Html.AntiForgeryToken()
                                                 <button type="submit" class="btn btn-outline-danger">
                                                     <i class="bi bi-x-octagon"></i> Delete Permanently
