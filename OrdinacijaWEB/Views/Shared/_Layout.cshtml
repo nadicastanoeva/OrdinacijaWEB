@@ -12,6 +12,15 @@
     bool inDeleted = action == "Deleted";
     bool isHomePage = controller == "Home" && (action == "Index" || action.EndsWith("Dashboard"));
     bool showBack = !isHomePage;
+    string roleKey = isAdmin ? "Administrator" : isDoctor ? "Doctor" : isAuth ? "Patient" : string.Empty;
+    string defaultRange = controller == "Appointments" && action == "Index" ? "today" : string.Empty;
+    string uiJson = System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string>
+    {
+        ["today"] = L["Date.Today"],
+        ["month"] = L["Date.Month"],
+        ["all"] = L["Date.All"],
+        ["searchDoctor"] = L["Appt.SearchDoctor"]
+    });
 
     string Active(string c, string a = "") =>
         string.Equals(controller, c, StringComparison.OrdinalIgnoreCase)
@@ -32,11 +41,11 @@
     <link rel="stylesheet" href="~/css/clinic.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/theme.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/home.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/home.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/dialogs.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/ui.css" asp-append-version="true" />
     @await RenderSectionAsync("Styles", required: false)
 </head>
-<body data-load-error="@L["Common.LoadError"]">
+<body data-load-error="@L["Common.LoadError"]" data-role="@roleKey" data-default-range="@defaultRange" data-ui="@uiJson">
     @if (isAuth)
     {
         <div class="app-shell">
@@ -59,6 +68,10 @@
                             <a class="sb-link @Active("Patients")" asp-controller="Patients" asp-action="Index">
                                 <i class="bi bi-people"></i><span>@L["Nav.Patients"]</span>
                             </a>
+                        }
+
+                        @if (!isDoctor)
+                        {
                             <a class="sb-link @Active("Doctors")" asp-controller="Doctors" asp-action="Index">
                                 <i class="bi bi-person-badge"></i><span>@L["Nav.Doctors"]</span>
                             </a>
@@ -67,9 +80,12 @@
                         <a class="sb-link @Active("Appointments", "Index")" asp-controller="Appointments" asp-action="Index">
                             <i class="bi bi-calendar-check"></i><span>@(User.IsInRole("Patient") ? L["Nav.MyAppointments"] : L["Nav.Appointments"])</span>
                         </a>
-                        <a class="sb-link @Active("Appointments", "FreeSlots")" asp-controller="Appointments" asp-action="FreeSlots">
-                            <i class="bi bi-clock"></i><span>@L["Nav.FreeSlots"]</span>
-                        </a>
+                        @if (!isDoctor)
+                        {
+                            <a class="sb-link @Active("Appointments", "FreeSlots")" asp-controller="Appointments" asp-action="FreeSlots">
+                                <i class="bi bi-clock"></i><span>@L["Nav.FreeSlots"]</span>
+                            </a>
+                        }
                         <a class="sb-link @Active("Reviews")" asp-controller="Reviews" asp-action="Index">
                             <i class="bi bi-star"></i><span>@L["Nav.Reviews"]</span>
                         </a>
@@ -227,49 +243,48 @@
                 TitleRestore: @Json.Serialize(L["Dlg.TitleRestore"]),
                 TitleCancel: @Json.Serialize(L["Dlg.TitleCancel"]),
                 TitleConfirm: @Json.Serialize(L["Dlg.TitleConfirm"])
-                };
+                            };
     </script>
     <script src="~/js/dialogs.js" asp-append-version="true"></script>
-    <script src="~/js/site.js" asp-append-version="true"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     @if (isAuth)
     {
         <script src="~/js/notifications.js"></script>
     }
     <script>
-        var ordValidText = @Json.Serialize(L["Common.Valid"]);
+            var ordValidText = @Json.Serialize(L["Common.Valid"]);
 
-        function showFieldValid(inputEl, message) {
-            var feedback = inputEl.next('.field-feedback');
-            inputEl.removeClass('field-invalid').addClass('field-valid');
-            feedback.removeClass('invalid').addClass('valid')
-                .html('<i class="bi bi-check-circle-fill"></i> ' + (message || ordValidText))
-                .show();
-        }
+            function showFieldValid(inputEl, message) {
+                var feedback = inputEl.next('.field-feedback');
+                inputEl.removeClass('field-invalid').addClass('field-valid');
+                feedback.removeClass('invalid').addClass('valid')
+                    .html('<i class="bi bi-check-circle-fill"></i> ' + (message || ordValidText))
+                    .show();
+            }
 
-        function showFieldInvalid(inputEl, message) {
-            var feedback = inputEl.next('.field-feedback');
-            inputEl.removeClass('field-valid').addClass('field-invalid');
-            feedback.removeClass('valid').addClass('invalid')
-                .html('<i class="bi bi-x-circle-fill"></i> ' + message)
-                .show();
-        }
+            function showFieldInvalid(inputEl, message) {
+                var feedback = inputEl.next('.field-feedback');
+                inputEl.removeClass('field-valid').addClass('field-invalid');
+                feedback.removeClass('valid').addClass('invalid')
+                    .html('<i class="bi bi-x-circle-fill"></i> ' + message)
+                    .show();
+            }
 
-        function clearFieldFeedback(inputEl) {
-            inputEl.removeClass('field-valid field-invalid');
-            inputEl.next('.field-feedback').hide();
-        }
+            function clearFieldFeedback(inputEl) {
+                inputEl.removeClass('field-valid field-invalid');
+                inputEl.next('.field-feedback').hide();
+            }
 
-        var backBtn = document.getElementById('backBtn');
-        if (backBtn) {
-            backBtn.addEventListener('click', function () {
-                if (window.history.length > 1 && document.referrer) {
-                    window.history.back();
-                } else {
-                    window.location.href = backBtn.getAttribute('data-home');
-                }
-            });
-        }
+            var backBtn = document.getElementById('backBtn');
+            if (backBtn) {
+                backBtn.addEventListener('click', function () {
+                    if (window.history.length > 1 && document.referrer) {
+                        window.history.back();
+                    } else {
+                        window.location.href = backBtn.getAttribute('data-home');
+                    }
+                });
+            }
     </script>
     @if (L.Lang == "mk")
     {

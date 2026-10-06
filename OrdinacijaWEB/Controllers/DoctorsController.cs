@@ -2,19 +2,24 @@
 using Microsoft.AspNetCore.Mvc;
 using System.Net.Http.Json;
 using OrdinacijaWEB.Models;
+using OrdinacijaWEB.Repositories;
+using OrdinacijaWEB.Utils;
 
 namespace OrdinacijaWEB.Controllers
 {
-    [Authorize(Roles = "Doctor,Administrator")]
+    [Authorize]
     public class DoctorsController : Controller
     {
         private readonly HttpClient _httpClient;
+        private readonly IReviewRepository _reviewRepository;
 
-        public DoctorsController(IHttpClientFactory httpClientFactory)
+        public DoctorsController(IHttpClientFactory httpClientFactory, IReviewRepository reviewRepository)
         {
             _httpClient = httpClientFactory.CreateClient("OrdinacijaAPI");
+            _reviewRepository = reviewRepository;
         }
 
+        [Authorize(Roles = "Patient,Administrator")]
         public async Task<IActionResult> Index(string? search, string sort = "name", bool desc = false, int page = 1, int pageSize = 10)
         {
             pageSize = pageSize is 10 or 25 or 50 ? pageSize : 10;
@@ -28,10 +33,30 @@ namespace OrdinacijaWEB.Controllers
 
         public async Task<IActionResult> Details(int id)
         {
+            if (User.IsInRole("Doctor") && !await IsOwnProfileAsync(id))
+            {
+                return Forbid();
+            }
+
             var doctor = await _httpClient.GetFromJsonAsync<Doctor>($"api/doctors/{id}");
             if (doctor == null) return NotFound();
 
+            ViewBag.Summary = await _reviewRepository.GetSummaryAsync(id);
+            ViewBag.Reviews = await _reviewRepository.GetByDoctorAsync(id);
+
             return View(doctor);
+        }
+
+        private async Task<bool> IsOwnProfileAsync(int doctorId)
+        {
+            if (int.TryParse(User.FindFirst("DoctorId")?.Value, out int claimId))
+            {
+                return claimId == doctorId;
+            }
+
+            var doctors = await _httpClient.GetFromJsonAsync<List<Doctor>>("api/doctors") ?? new List<Doctor>();
+            var match = DoctorMatcher.FindByUsername(doctors, User.Identity?.Name);
+            return match != null && match.Id == doctorId;
         }
 
         [Authorize(Roles = "Administrator")]

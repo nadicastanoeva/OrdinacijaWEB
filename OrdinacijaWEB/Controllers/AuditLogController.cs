@@ -28,6 +28,15 @@ namespace OrdinacijaWEB.Controllers
         [HttpGet]
         public async Task<IActionResult> Index(AuditLogViewModel filter, CancellationToken ct)
         {
+            bool hasAnyFilter = Request.Query.ContainsKey("From") || Request.Query.ContainsKey("To")
+                || Request.Query.ContainsKey("Entity") || Request.Query.ContainsKey("ActionType")
+                || Request.Query.ContainsKey("Username") || Request.Query.ContainsKey("Page");
+            if (!hasAnyFilter)
+            {
+                filter.From = DateTime.Today;
+                filter.To = DateTime.Today;
+            }
+
             filter.Page = Math.Max(filter.Page, 1);
             filter.PageSize = filter.PageSize is < 5 or > 200 ? 25 : filter.PageSize;
 

@@ -1,52 +1,117 @@
 ﻿@using System.Text.Json
+@using System.Globalization
 @model AuditLogViewModel
 @{
     ViewData["Title"] = "Audit Log";
     string returnUrl = Context.Request.Path + Context.Request.QueryString;
 
-    string ActionBadge(string a) => a switch
+    string ActionClass(string a) => a switch
     {
-        "CREATE" => "bg-success",
-        "UPDATE" => "bg-warning text-dark",
-        "DELETE" => "bg-danger",
-        "HARD_DELETE" => "bg-danger",
-        "SOFT_DELETE" => "bg-danger-subtle text-danger border border-danger-subtle",
-        "RESTORE" => "bg-info text-dark",
-        _ => "bg-secondary"
+        "CREATE" => "a-create",
+        "UPDATE" => "a-update",
+        "DELETE" or "HARD_DELETE" or "SOFT_DELETE" => "a-delete",
+        "RESTORE" => "a-restore",
+        _ => "a-other"
     };
 
-    void Flatten(JsonElement element, string prefix, List<KeyValuePair<string, string>> rows)
+    string DetailClass(string a) => ActionClass(a).Replace("a-", "d-");
+
+    string ActionIcon(string a) => a switch
+    {
+        "CREATE" => "bi-plus-circle-fill",
+        "UPDATE" => "bi-pencil-fill",
+        "DELETE" or "HARD_DELETE" or "SOFT_DELETE" => "bi-trash3-fill",
+        "RESTORE" => "bi-arrow-counterclockwise",
+        _ => "bi-circle-fill"
+    };
+
+    string ActionLabel(string a) => a switch
+    {
+        "SOFT_DELETE" => "Deleted",
+        "HARD_DELETE" => "Permanently deleted",
+        "CREATE" => "Created",
+        "UPDATE" => "Updated",
+        "DELETE" => "Deleted",
+        "RESTORE" => "Restored",
+        _ => a
+    };
+
+    string MethodClass(string? m) => (m ?? string.Empty).ToUpperInvariant() switch
+    {
+        "DELETE" => "m-delete",
+        "PUT" => "m-put",
+        "POST" => "m-post",
+        _ => string.Empty
+    };
+
+    string UserInitials(string? name) =>
+        string.IsNullOrWhiteSpace(name)
+            ? "?"
+            : string.Concat(name.Split(new[] { ' ', '.', '_' }, StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => char.ToUpper(p[0])));
+
+    string Humanize(string raw)
+    {
+        if (string.IsNullOrEmpty(raw)) return raw;
+        var sb = new System.Text.StringBuilder();
+        for (int i = 0; i < raw.Length; i++)
+        {
+            char c = raw[i];
+            if (i > 0 && char.IsUpper(c) && !char.IsUpper(raw[i - 1])) sb.Append(' ');
+            sb.Append(i == 0 ? char.ToUpper(c) : c);
+        }
+        return sb.ToString().Replace("_", " ");
+    }
+
+    string FormatValue(string value)
+    {
+        if (value.Length >= 10 && value[4] == '-' && value[7] == '-'
+            && DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var dt))
+        {
+            return dt.TimeOfDay == TimeSpan.Zero ? dt.ToString("dd.MM.yyyy") : dt.ToString("dd.MM.yyyy HH:mm");
+        }
+        return value;
+    }
+
+    void Flatten(JsonElement element, string section, string label, List<(string Section, string Label, JsonValueKind Kind, string Value)> rows)
     {
         if (element.ValueKind == JsonValueKind.Object)
         {
             foreach (var property in element.EnumerateObject())
             {
-                Flatten(property.Value, prefix.Length == 0 ? property.Name : prefix + " / " + property.Name, rows);
+                if (section.Length == 0 && property.Value.ValueKind == JsonValueKind.Object)
+                {
+                    Flatten(property.Value, Humanize(property.Name), string.Empty, rows);
+                }
+                else
+                {
+                    string next = label.Length == 0 ? Humanize(property.Name) : label + " › " + Humanize(property.Name);
+                    Flatten(property.Value, section, next, rows);
+                }
             }
         }
-        else if (element.ValueKind == JsonValueKind.Null)
+        else if (element.ValueKind == JsonValueKind.Array)
         {
-            rows.Add(new KeyValuePair<string, string>(prefix, "-"));
+            rows.Add((section.Length == 0 ? "General" : section, label, JsonValueKind.String, string.Join(", ", element.EnumerateArray().Select(x => x.ToString()))));
         }
         else
         {
-            rows.Add(new KeyValuePair<string, string>(prefix, element.ToString()));
+            rows.Add((section.Length == 0 ? "General" : section, label, element.ValueKind, element.ValueKind == JsonValueKind.Null ? string.Empty : element.ToString()));
         }
     }
 
-    List<KeyValuePair<string, string>> ParseDetails(string details)
+    List<IGrouping<string, (string Section, string Label, JsonValueKind Kind, string Value)>> ParseDetails(string details)
     {
-        var rows = new List<KeyValuePair<string, string>>();
+        var rows = new List<(string Section, string Label, JsonValueKind Kind, string Value)>();
         try
         {
             using var document = JsonDocument.Parse(details);
-            Flatten(document.RootElement, string.Empty, rows);
+            Flatten(document.RootElement, string.Empty, string.Empty, rows);
         }
         catch (JsonException)
         {
-            rows.Add(new KeyValuePair<string, string>("Data", details));
+            rows.Add(("General", "Data", JsonValueKind.String, details));
         }
-        return rows;
+        return rows.GroupBy(r => r.Section).ToList();
     }
 }
 
@@ -114,7 +179,7 @@
 
 <div class="tbl-card">
     <div class="table-responsive">
-        <table class="table table-hover table-modern audit-table small">
+        <table class="table table-hover table-modern audit-list small">
             <thead>
                 <tr>
                     <th>#</th>
@@ -122,41 +187,64 @@
                     <th>User</th>
                     <th>Action</th>
                     <th>Entity</th>
-                    <th>Record</th>
-                    <th>Endpoint</th>
+                    <th>Request</th>
                     <th>Status</th>
-                    <th>IP</th>
                     <th>Actions</th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (var l in Model.Result.Items)
                 {
+                    bool failed = l.StatusCode.HasValue && l.StatusCode.Value >= 400;
                     <tr>
                         <td class="text-muted">@l.Id</td>
-                        <td class="text-nowrap" translate="no">@l.LogTime.ToString("dd.MM.yyyy HH:mm:ss")</td>
-                        <td translate="no">@l.Username <span class="text-muted">(@l.UserRole)</span></td>
-                        <td><span class="badge @ActionBadge(l.Action)">@l.Action</span></td>
-                        <td>@l.Entity</td>
-                        <td translate="no">@l.EntityId</td>
-                        <td class="audit-endpoint" translate="no">@l.HttpMethod @l.Endpoint</td>
-                        <td translate="no">@l.StatusCode</td>
-                        <td class="text-muted" translate="no">@l.IpAddress</td>
+                        <td class="text-nowrap audit-time" translate="no">
+                            <strong>@l.LogTime.ToString("dd.MM.yyyy")</strong>
+                            <span>@l.LogTime.ToString("HH:mm:ss")</span>
+                        </td>
+                        <td>
+                            <div class="audit-user" translate="no">
+                                <div class="audit-avatar">@UserInitials(l.Username)</div>
+                                <div>
+                                    <strong>@l.Username</strong>
+                                    <small>@l.UserRole</small>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="audit-action @ActionClass(l.Action)"><i class="bi @ActionIcon(l.Action)"></i>@ActionLabel(l.Action)</span>
+                        </td>
+                        <td class="audit-entity">
+                            <strong>@l.Entity</strong>
+                            @if (!string.IsNullOrEmpty(l.EntityId))
+                            {
+                                <small translate="no">Record @l.EntityId</small>
+                            }
+                        </td>
+                        <td>
+                            <div class="audit-req" translate="no">
+                                <span class="audit-method @MethodClass(l.HttpMethod)">@l.HttpMethod</span>
+                                <span class="audit-path">@l.Endpoint</span>
+                            </div>
+                        </td>
+                        <td translate="no"><span class="audit-status @(failed ? "bad" : "")">@l.StatusCode</span></td>
                         <td class="text-nowrap">
                             <div class="row-actions">
                                 @if (!string.IsNullOrEmpty(l.Details))
                                 {
-                                    <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#d-@l.Id">Details</button>
+                                    <button class="btn btn-sm btn-outline-secondary audit-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#d-@l.Id" aria-expanded="false">
+                                        Details <i class="bi bi-chevron-down ms-1"></i>
+                                    </button>
                                 }
                                 @if (l.CanRestore)
                                 {
-                                    <form asp-action="Restore" method="post" data-confirm="Restore this record?" data-confirm-type="delete">
+                                    <form asp-action="Restore" method="post" data-confirm="Restore this record?" data-confirm-type="restore">
                                         <input type="hidden" name="entity" value="@l.Entity" />
                                         <input type="hidden" name="id" value="@l.EntityId" />
                                         <input type="hidden" name="returnUrl" value="@returnUrl" />
                                         <button type="submit" class="btn btn-sm btn-outline-success">Restore</button>
                                     </form>
-                                    <form asp-action="PermanentDelete" method="post" data-confirm="Permanently delete this record? This cannot be undone." data-confirm-type="delete">
+                                    <form asp-action="PermanentDelete" method="post" data-confirm="Permanently delete this record? This cannot be undone." data-confirm-type="purge">
                                         <input type="hidden" name="entity" value="@l.Entity" />
                                         <input type="hidden" name="id" value="@l.EntityId" />
                                         <input type="hidden" name="returnUrl" value="@returnUrl" />
@@ -168,26 +256,58 @@
                     </tr>
                     @if (!string.IsNullOrEmpty(l.Details))
                     {
-                        <tr class="collapse" id="d-@l.Id">
-                            <td colspan="10" class="bg-light" translate="no">
-                                <table class="table table-sm table-borderless mb-0">
-                                    <tbody>
-                                        @foreach (var row in ParseDetails(l.Details))
+                        <tr class="collapse audit-detail-row" id="d-@l.Id">
+                            <td colspan="8">
+                                <div class="audit-detail @DetailClass(l.Action)" translate="no">
+                                    <div class="audit-detail-head">
+                                        <span class="audit-action @ActionClass(l.Action)"><i class="bi @ActionIcon(l.Action)"></i>@ActionLabel(l.Action)</span>
+                                        <span class="audit-chip"><i class="bi bi-box"></i><b>@l.Entity</b></span>
+                                        @if (!string.IsNullOrEmpty(l.EntityId))
                                         {
-                                            <tr>
-                                                <th class="text-muted fw-semibold" style="width:260px">@row.Key</th>
-                                                <td style="white-space:pre-wrap;word-break:break-word">@row.Value</td>
-                                            </tr>
+                                            <span class="audit-chip"><i class="bi bi-hash"></i>Record <b>@l.EntityId</b></span>
                                         }
-                                    </tbody>
-                                </table>
+                                        <span class="audit-chip"><i class="bi bi-person"></i><b>@l.Username</b></span>
+                                        <span class="audit-chip"><i class="bi bi-clock"></i>@l.LogTime.ToString("dd.MM.yyyy HH:mm:ss")</span>
+                                        @if (!string.IsNullOrEmpty(l.IpAddress))
+                                        {
+                                            <span class="audit-chip"><i class="bi bi-globe2"></i>@l.IpAddress</span>
+                                        }
+                                    </div>
+
+                                    @foreach (var group in ParseDetails(l.Details))
+                                    {
+                                        <div class="audit-section">
+                                            <div class="audit-section-title">@group.Key</div>
+                                            <div class="audit-fields">
+                                                @foreach (var row in group)
+                                                {
+                                                    <div class="audit-field">
+                                                        <small>@(string.IsNullOrEmpty(row.Label) ? group.Key : row.Label)</small>
+                                                        @if (row.Kind == JsonValueKind.True || row.Kind == JsonValueKind.False)
+                                                        {
+                                                            <span><em class="audit-bool @(row.Kind == JsonValueKind.True ? "yes" : "no")">@(row.Kind == JsonValueKind.True ? "Yes" : "No")</em></span>
+                                                        }
+                                                        else if (string.IsNullOrWhiteSpace(row.Value))
+                                                        {
+                                                            <span class="empty">&mdash;</span>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span>@FormatValue(row.Value)</span>
+                                                        }
+                                                    </div>
+                                                }
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
                             </td>
                         </tr>
                     }
                 }
                 @if (!Model.Result.Items.Any())
                 {
-                    <tr><td colspan="10"><div class="empty-state"><i class="bi bi-shield-check"></i>No log entries found.</div></td></tr>
+                    <tr><td colspan="8"><div class="empty-state"><i class="bi bi-shield-check"></i>No log entries found.</div></td></tr>
                 }
             </tbody>
         </table>

@@ -107,7 +107,7 @@ namespace OrdinacijaWEB.Controllers
                 if (User.IsInRole("Patient"))
                 {
                     var patClaim = User.FindFirst("PatientId")?.Value;
-                    if (int.TryParse(patClaim, out int patId))
+                    if (int.TryParse(patClaim, out int patId) && patId > 0)
                     {
                         filter.PatientId = patId;
                     }
@@ -164,7 +164,7 @@ namespace OrdinacijaWEB.Controllers
                 if (User.IsInRole("Patient"))
                 {
                     var patClaim = User.FindFirst("PatientId")?.Value;
-                    if (int.TryParse(patClaim, out int patId))
+                    if (int.TryParse(patClaim, out int patId) && patId > 0)
                     {
                         filter.PatientId = patId;
                     }
@@ -283,6 +283,14 @@ namespace OrdinacijaWEB.Controllers
             }
 
             appointment.Id = id;
+
+            if (User.IsInRole("Patient"))
+            {
+                if (!int.TryParse(User.FindFirst("PatientId")?.Value, out int ownerId) || ownerId <= 0 || appointment.PatientId != ownerId)
+                {
+                    return Forbid();
+                }
+            }
 
             if (User.IsInRole("Patient") && int.TryParse(User.FindFirst("PatientId")?.Value, out int currentPatientId))
             {
@@ -718,7 +726,7 @@ namespace OrdinacijaWEB.Controllers
             return Json(new { success = true });
         }
 
-        [Authorize]
+        [Authorize(Roles = "Patient,Administrator")]
         [HttpGet]
         public async Task<IActionResult> FreeSlots()
         {
@@ -735,7 +743,7 @@ namespace OrdinacijaWEB.Controllers
             return View();
         }
 
-        [Authorize]
+        [Authorize(Roles = "Patient,Administrator")]
         [HttpGet]
         public async Task<IActionResult> GetFreeSlots(int doctorId, DateTime date, string? specialty = null)
         {

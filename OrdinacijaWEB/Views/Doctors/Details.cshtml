@@ -8,6 +8,17 @@
     int todayNum = DateTime.Today.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)DateTime.Today.DayOfWeek;
     bool worksToday = Model.IsActive && days.Contains(todayNum.ToString());
     bool isAdmin = User.IsInRole("Administrator");
+    bool isPatient = User.IsInRole("Patient");
+    bool isDoctorViewer = User.IsInRole("Doctor");
+    var summary = ViewBag.Summary as OrdinacijaWEB.Models.DoctorRatingSummaryViewModel ?? new OrdinacijaWEB.Models.DoctorRatingSummaryViewModel();
+    var reviews = ViewBag.Reviews as List<OrdinacijaWEB.Models.DoctorReviewViewModel> ?? new List<OrdinacijaWEB.Models.DoctorReviewViewModel>();
+    int reviewTotal = summary.ReviewCount;
+
+    string Dots(string? name) =>
+        string.Join(".", (name ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpper(w[0]))) + ".";
+
+    string Reviewer(OrdinacijaWEB.Models.DoctorReviewViewModel r) =>
+        r.IsAnonymous || string.IsNullOrWhiteSpace(r.AuthorName) ? "Anonymous patient" : Dots(r.AuthorName);
 }
 
 <div class="pro-hero">
@@ -33,7 +44,14 @@
             <a asp-controller="WorkingHours" asp-action="Index" asp-route-doctorId="@Model.Id" class="btn btn-light"><i class="bi bi-clock me-1"></i>Working hours</a>
             <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-light"><i class="bi bi-pencil me-1"></i>Edit</a>
         }
-        <a asp-action="Index" class="btn btn-outline-light"><i class="bi bi-arrow-left me-1"></i>Back to list</a>
+        @if (isPatient)
+        {
+            <a asp-controller="Appointments" asp-action="Create" asp-route-doctorId="@Model.Id" class="btn btn-light"><i class="bi bi-calendar-plus me-1"></i>Book appointment</a>
+        }
+        @if (!isDoctorViewer)
+        {
+            <a asp-action="Index" class="btn btn-outline-light"><i class="bi bi-arrow-left me-1"></i>Back to list</a>
+        }
     </div>
 </div>
 
@@ -79,4 +97,45 @@
             </div>
         }
     </div>
+</div>
+
+<div class="panel mt-3">
+    <div class="panel-head">
+        <h2>Patient reviews</h2>
+        @if (reviewTotal > 0)
+        {
+            <span class="doc-rating" translate="no">
+                <partial name="~/Views/Reviews/_Stars.cshtml" model="summary.AverageRating" />
+                <strong>@summary.AverageRating.ToString("0.0")</strong>
+                <small>(@reviewTotal)</small>
+            </span>
+        }
+    </div>
+
+    @if (!reviews.Any())
+    {
+        <div class="text-muted"><i class="bi bi-star me-1"></i>No reviews yet.</div>
+    }
+    else
+    {
+        <div class="doc-reviews">
+            @foreach (var r in reviews)
+            {
+                <div class="doc-review">
+                    <div class="doc-review-avatar" translate="no">@(r.IsAnonymous || string.IsNullOrWhiteSpace(r.AuthorName) ? "?" : EmbgHelper.Initials(r.AuthorName))</div>
+                    <div class="doc-review-main">
+                        <div class="doc-review-top">
+                            <span class="doc-review-who">@Reviewer(r)</span>
+                            <span class="doc-review-date" translate="no">@r.CreatedAt.ToString("dd.MM.yyyy")</span>
+                        </div>
+                        <partial name="~/Views/Reviews/_Stars.cshtml" model="(double)r.Rating" />
+                        @if (!string.IsNullOrWhiteSpace(r.ReviewText))
+                        {
+                            <p>@r.ReviewText</p>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
 </div>

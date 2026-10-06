@@ -5,14 +5,25 @@
     function t(key, fallback) { return T[key] || fallback; }
 
     var TYPES = {
-        delete: { icon: 'bi-trash3', tone: 'danger', title: 'TitleDelete', ok: 'Delete', okFallback: 'Delete', titleFallback: 'Delete this item?' },
-        purge: { icon: 'bi-exclamation-triangle', tone: 'danger', title: 'TitlePurge', ok: 'DeleteForever', okFallback: 'Delete permanently', titleFallback: 'Delete permanently?' },
+        delete: { icon: 'bi-trash3-fill', tone: 'danger', title: 'TitleDelete', ok: 'Delete', okFallback: 'Delete', titleFallback: 'Delete this item?' },
+        purge: { icon: 'bi-exclamation-triangle-fill', tone: 'danger', title: 'TitlePurge', ok: 'DeleteForever', okFallback: 'Delete permanently', titleFallback: 'Delete permanently?' },
         restore: { icon: 'bi-arrow-counterclockwise', tone: 'success', title: 'TitleRestore', ok: 'Restore', okFallback: 'Restore', titleFallback: 'Restore this item?' },
-        cancel: { icon: 'bi-calendar-x', tone: 'warning', title: 'TitleCancel', ok: 'CancelAppt', okFallback: 'Cancel appointment', titleFallback: 'Cancel appointment?' },
-        confirm: { icon: 'bi-question-circle', tone: 'primary', title: 'TitleConfirm', ok: 'Confirm', okFallback: 'Confirm', titleFallback: 'Please confirm' }
+        cancel: { icon: 'bi-calendar-x-fill', tone: 'warning', title: 'TitleCancel', ok: 'CancelAppt', okFallback: 'Cancel appointment', titleFallback: 'Cancel appointment?' },
+        confirm: { icon: 'bi-question-lg', tone: 'primary', title: 'TitleConfirm', ok: 'Confirm', okFallback: 'Confirm', titleFallback: 'Please confirm' }
     };
 
     var lastFocus = null;
+
+    /* Views mark everything as "delete", so pick the real kind from the message. */
+    function resolveType(type, message) {
+        if (type && type !== 'delete' && TYPES[type]) return type;
+        var m = (message || '').toLowerCase();
+        if (m.indexOf('permanent') > -1) return 'purge';
+        if (m.indexOf('restore') > -1) return 'restore';
+        if (m.indexOf('cancel') > -1) return 'cancel';
+        if (m.indexOf('delete') > -1 || m.indexOf('remove') > -1) return 'delete';
+        return TYPES[type] ? type : 'confirm';
+    }
 
     function el(tag, cls, html) {
         var n = document.createElement(tag);
@@ -29,7 +40,7 @@
     /* ---------------- Confirm modal ---------------- */
     function ordConfirm(opts) {
         opts = opts || {};
-        var cfg = TYPES[opts.type] || TYPES.confirm;
+        var cfg = TYPES[resolveType(opts.type, opts.message)] || TYPES.confirm;
         var cancelLabel = cfg.tone === 'warning' ? t('GoBack', 'Go back') : t('Cancel', 'Cancel');
 
         return new Promise(function (resolve) {
@@ -43,12 +54,14 @@
             box.setAttribute('aria-describedby', 'ordDlgMsg');
 
             box.innerHTML =
+                '<div class="ord-dlg-top">' +
                 '<div class="ord-dlg-icon"><i class="bi ' + cfg.icon + '"></i></div>' +
                 '<h5 class="ord-dlg-title" id="ordDlgTitle" translate="no">' + esc(opts.title || t(cfg.title, cfg.titleFallback)) + '</h5>' +
-                '<p class="ord-dlg-msg" id="ordDlgMsg">' + esc(opts.message || '') + '</p>' +
+                '</div>' +
+                '<div class="ord-dlg-body"><p class="ord-dlg-msg" id="ordDlgMsg">' + esc(opts.message || '') + '</p></div>' +
                 '<div class="ord-dlg-actions" translate="no">' +
-                '<button type="button" class="btn btn-light ord-dlg-cancel">' + esc(cancelLabel) + '</button>' +
-                '<button type="button" class="btn ord-dlg-ok ord-btn-' + cfg.tone + '">' + esc(opts.okText || t(cfg.ok, cfg.okFallback)) + '</button>' +
+                '<button type="button" class="ord-dlg-btn ord-dlg-cancel">' + esc(cancelLabel) + '</button>' +
+                '<button type="button" class="ord-dlg-btn ord-dlg-ok">' + esc(opts.okText || t(cfg.ok, cfg.okFallback)) + '</button>' +
                 '</div>';
 
             overlay.appendChild(box);

@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using OrdinacijaWEB.Models;
 using OrdinacijaWEB.Repositories;
+using OrdinacijaWEB.Utils;
 using System.Net.Http.Json;
 
 namespace OrdinacijaWEB.Controllers
@@ -26,8 +27,23 @@ namespace OrdinacijaWEB.Controllers
         private int? CurrentPatientId =>
             int.TryParse(User.FindFirst("PatientId")?.Value, out var id) ? id : null;
 
+        private async Task<int?> GetCurrentDoctorIdAsync()
+        {
+            if (int.TryParse(User.FindFirst("DoctorId")?.Value, out var claimId)) return claimId;
+
+            var all = await _httpClient.GetFromJsonAsync<List<Doctor>>("api/doctors") ?? new List<Doctor>();
+            return DoctorMatcher.FindByUsername(all, User.Identity?.Name)?.Id;
+        }
+
         public async Task<IActionResult> Index()
         {
+            if (User.IsInRole("Doctor"))
+            {
+                var ownId = await GetCurrentDoctorIdAsync();
+                if (ownId == null) return RedirectToAction("Index", "Home");
+                return RedirectToAction(nameof(Doctor), new { id = ownId.Value });
+            }
+
             var doctors = await _httpClient.GetFromJsonAsync<List<Doctor>>("api/doctors") ?? new List<Doctor>();
             var summaries = await _reviewRepository.GetAllSummariesAsync();
 
@@ -46,6 +62,12 @@ namespace OrdinacijaWEB.Controllers
 
         public async Task<IActionResult> Doctor(int id)
         {
+            if (User.IsInRole("Doctor"))
+            {
+                var ownId = await GetCurrentDoctorIdAsync();
+                if (ownId == null || ownId.Value != id) return Forbid();
+            }
+
             var doctor = await _httpClient.GetFromJsonAsync<Doctor>($"api/doctors/{id}");
             if (doctor == null) return NotFound();
 
